@@ -10,33 +10,352 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EleveRouteImport } from './routes/eleve'
+import { Route as EnseignantRouteImport } from './routes/enseignant'
+import { Route as PasserLeQuizRouteImport } from './routes/passer-le-quiz'
+import { Route as ConnexionRoleRouteImport } from './routes/connexion.$role'
+import { Route as EleveIndexRouteImport } from './routes/eleve.index'
+import { Route as EleveConsignesRouteImport } from './routes/eleve.consignes'
+import { Route as ElevePdfRouteImport } from './routes/eleve.pdf'
+import { Route as ElevePerformancesRouteImport } from './routes/eleve.performances'
+import { Route as ElevePlanRouteImport } from './routes/eleve.plan'
+import { Route as EleveQuizRouteImport } from './routes/eleve.quiz'
+import { Route as EnseignantIndexRouteImport } from './routes/enseignant.index'
+import { Route as EnseignantAnalysesRouteImport } from './routes/enseignant.analyses'
+import { Route as EnseignantBanqueRouteImport } from './routes/enseignant.banque'
+import { Route as EnseignantClassementRouteImport } from './routes/enseignant.classement'
+import { Route as EnseignantEditeurRouteImport } from './routes/enseignant.editeur'
+import { Route as EnseignantExportRouteImport } from './routes/enseignant.export'
+import { Route as EnseignantFicheEleveRouteImport } from './routes/enseignant.fiche-eleve'
+import { Route as EnseignantImporterRouteImport } from './routes/enseignant.importer'
+import { Route as EnseignantNouveauQuizRouteImport } from './routes/enseignant.nouveau-quiz'
+import { Route as EnseignantPdfRouteImport } from './routes/enseignant.pdf'
+import { Route as EnseignantQuestionsPretesRouteImport } from './routes/enseignant.questions-pretes'
+import { Route as EnseignantQuizRouteImport } from './routes/enseignant.quiz'
+import { Route as EnseignantResultatsRouteImport } from './routes/enseignant.resultats'
+import { Route as EnseignantResultatsElevesRouteImport } from './routes/enseignant.resultats-eleves'
+import { Route as EnseignantSuccesRouteImport } from './routes/enseignant.succes'
+import { Route as InscriptionRoleRouteImport } from './routes/inscription.$role'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EleveRoute = EleveRouteImport.update({
+  id: '/eleve',
+  path: '/eleve',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnseignantRoute = EnseignantRouteImport.update({
+  id: '/enseignant',
+  path: '/enseignant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PasserLeQuizRoute = PasserLeQuizRouteImport.update({
+  id: '/passer-le-quiz',
+  path: '/passer-le-quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnexionRoleRoute = ConnexionRoleRouteImport.update({
+  id: '/connexion/$role',
+  path: '/connexion/$role',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EleveIndexRoute = EleveIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EleveRoute,
+} as any)
+const EleveConsignesRoute = EleveConsignesRouteImport.update({
+  id: '/consignes',
+  path: '/consignes',
+  getParentRoute: () => EleveRoute,
+} as any)
+const ElevePdfRoute = ElevePdfRouteImport.update({
+  id: '/pdf',
+  path: '/pdf',
+  getParentRoute: () => EleveRoute,
+} as any)
+const ElevePerformancesRoute = ElevePerformancesRouteImport.update({
+  id: '/performances',
+  path: '/performances',
+  getParentRoute: () => EleveRoute,
+} as any)
+const ElevePlanRoute = ElevePlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
+  getParentRoute: () => EleveRoute,
+} as any)
+const EleveQuizRoute = EleveQuizRouteImport.update({
+  id: '/quiz',
+  path: '/quiz',
+  getParentRoute: () => EleveRoute,
+} as any)
+const EnseignantIndexRoute = EnseignantIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantAnalysesRoute = EnseignantAnalysesRouteImport.update({
+  id: '/analyses',
+  path: '/analyses',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantBanqueRoute = EnseignantBanqueRouteImport.update({
+  id: '/banque',
+  path: '/banque',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantClassementRoute = EnseignantClassementRouteImport.update({
+  id: '/classement',
+  path: '/classement',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantEditeurRoute = EnseignantEditeurRouteImport.update({
+  id: '/editeur',
+  path: '/editeur',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantExportRoute = EnseignantExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantFicheEleveRoute = EnseignantFicheEleveRouteImport.update({
+  id: '/fiche-eleve',
+  path: '/fiche-eleve',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantImporterRoute = EnseignantImporterRouteImport.update({
+  id: '/importer',
+  path: '/importer',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantNouveauQuizRoute = EnseignantNouveauQuizRouteImport.update({
+  id: '/nouveau-quiz',
+  path: '/nouveau-quiz',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantPdfRoute = EnseignantPdfRouteImport.update({
+  id: '/pdf',
+  path: '/pdf',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantQuestionsPretesRoute =
+  EnseignantQuestionsPretesRouteImport.update({
+    id: '/questions-pretes',
+    path: '/questions-pretes',
+    getParentRoute: () => EnseignantRoute,
+  } as any)
+const EnseignantQuizRoute = EnseignantQuizRouteImport.update({
+  id: '/quiz',
+  path: '/quiz',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantResultatsRoute = EnseignantResultatsRouteImport.update({
+  id: '/resultats',
+  path: '/resultats',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantResultatsElevesRoute =
+  EnseignantResultatsElevesRouteImport.update({
+    id: '/resultats-eleves',
+    path: '/resultats-eleves',
+    getParentRoute: () => EnseignantRoute,
+  } as any)
+const EnseignantSuccesRoute = EnseignantSuccesRouteImport.update({
+  id: '/succes',
+  path: '/succes',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const InscriptionRoleRoute = InscriptionRoleRouteImport.update({
+  id: '/inscription/$role',
+  path: '/inscription/$role',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/eleve': typeof EleveRouteWithChildren
+  '/enseignant': typeof EnseignantRouteWithChildren
+  '/passer-le-quiz': typeof PasserLeQuizRoute
+  '/connexion/$role': typeof ConnexionRoleRoute
+  '/eleve/consignes': typeof EleveConsignesRoute
+  '/eleve/pdf': typeof ElevePdfRoute
+  '/eleve/performances': typeof ElevePerformancesRoute
+  '/eleve/plan': typeof ElevePlanRoute
+  '/eleve/quiz': typeof EleveQuizRoute
+  '/enseignant/analyses': typeof EnseignantAnalysesRoute
+  '/enseignant/banque': typeof EnseignantBanqueRoute
+  '/enseignant/classement': typeof EnseignantClassementRoute
+  '/enseignant/editeur': typeof EnseignantEditeurRoute
+  '/enseignant/export': typeof EnseignantExportRoute
+  '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
+  '/enseignant/importer': typeof EnseignantImporterRoute
+  '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
+  '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
+  '/enseignant/quiz': typeof EnseignantQuizRoute
+  '/enseignant/resultats': typeof EnseignantResultatsRoute
+  '/enseignant/resultats-eleves': typeof EnseignantResultatsElevesRoute
+  '/enseignant/succes': typeof EnseignantSuccesRoute
+  '/inscription/$role': typeof InscriptionRoleRoute
+  '/eleve/': typeof EleveIndexRoute
+  '/enseignant/': typeof EnseignantIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/passer-le-quiz': typeof PasserLeQuizRoute
+  '/connexion/$role': typeof ConnexionRoleRoute
+  '/eleve/consignes': typeof EleveConsignesRoute
+  '/eleve/pdf': typeof ElevePdfRoute
+  '/eleve/performances': typeof ElevePerformancesRoute
+  '/eleve/plan': typeof ElevePlanRoute
+  '/eleve/quiz': typeof EleveQuizRoute
+  '/enseignant/analyses': typeof EnseignantAnalysesRoute
+  '/enseignant/banque': typeof EnseignantBanqueRoute
+  '/enseignant/classement': typeof EnseignantClassementRoute
+  '/enseignant/editeur': typeof EnseignantEditeurRoute
+  '/enseignant/export': typeof EnseignantExportRoute
+  '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
+  '/enseignant/importer': typeof EnseignantImporterRoute
+  '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
+  '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
+  '/enseignant/quiz': typeof EnseignantQuizRoute
+  '/enseignant/resultats': typeof EnseignantResultatsRoute
+  '/enseignant/resultats-eleves': typeof EnseignantResultatsElevesRoute
+  '/enseignant/succes': typeof EnseignantSuccesRoute
+  '/inscription/$role': typeof InscriptionRoleRoute
+  '/eleve': typeof EleveIndexRoute
+  '/enseignant': typeof EnseignantIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/eleve': typeof EleveRouteWithChildren
+  '/enseignant': typeof EnseignantRouteWithChildren
+  '/passer-le-quiz': typeof PasserLeQuizRoute
+  '/connexion/$role': typeof ConnexionRoleRoute
+  '/eleve/consignes': typeof EleveConsignesRoute
+  '/eleve/pdf': typeof ElevePdfRoute
+  '/eleve/performances': typeof ElevePerformancesRoute
+  '/eleve/plan': typeof ElevePlanRoute
+  '/eleve/quiz': typeof EleveQuizRoute
+  '/enseignant/analyses': typeof EnseignantAnalysesRoute
+  '/enseignant/banque': typeof EnseignantBanqueRoute
+  '/enseignant/classement': typeof EnseignantClassementRoute
+  '/enseignant/editeur': typeof EnseignantEditeurRoute
+  '/enseignant/export': typeof EnseignantExportRoute
+  '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
+  '/enseignant/importer': typeof EnseignantImporterRoute
+  '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
+  '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
+  '/enseignant/quiz': typeof EnseignantQuizRoute
+  '/enseignant/resultats': typeof EnseignantResultatsRoute
+  '/enseignant/resultats-eleves': typeof EnseignantResultatsElevesRoute
+  '/enseignant/succes': typeof EnseignantSuccesRoute
+  '/inscription/$role': typeof InscriptionRoleRoute
+  '/eleve/': typeof EleveIndexRoute
+  '/enseignant/': typeof EnseignantIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/eleve'
+    | '/enseignant'
+    | '/passer-le-quiz'
+    | '/connexion/$role'
+    | '/eleve/consignes'
+    | '/eleve/pdf'
+    | '/eleve/performances'
+    | '/eleve/plan'
+    | '/eleve/quiz'
+    | '/enseignant/analyses'
+    | '/enseignant/banque'
+    | '/enseignant/classement'
+    | '/enseignant/editeur'
+    | '/enseignant/export'
+    | '/enseignant/fiche-eleve'
+    | '/enseignant/importer'
+    | '/enseignant/nouveau-quiz'
+    | '/enseignant/pdf'
+    | '/enseignant/questions-pretes'
+    | '/enseignant/quiz'
+    | '/enseignant/resultats'
+    | '/enseignant/resultats-eleves'
+    | '/enseignant/succes'
+    | '/inscription/$role'
+    | '/eleve/'
+    | '/enseignant/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/passer-le-quiz'
+    | '/connexion/$role'
+    | '/eleve/consignes'
+    | '/eleve/pdf'
+    | '/eleve/performances'
+    | '/eleve/plan'
+    | '/eleve/quiz'
+    | '/enseignant/analyses'
+    | '/enseignant/banque'
+    | '/enseignant/classement'
+    | '/enseignant/editeur'
+    | '/enseignant/export'
+    | '/enseignant/fiche-eleve'
+    | '/enseignant/importer'
+    | '/enseignant/nouveau-quiz'
+    | '/enseignant/pdf'
+    | '/enseignant/questions-pretes'
+    | '/enseignant/quiz'
+    | '/enseignant/resultats'
+    | '/enseignant/resultats-eleves'
+    | '/enseignant/succes'
+    | '/inscription/$role'
+    | '/eleve'
+    | '/enseignant'
+  id:
+    | '__root__'
+    | '/'
+    | '/eleve'
+    | '/enseignant'
+    | '/passer-le-quiz'
+    | '/connexion/$role'
+    | '/eleve/consignes'
+    | '/eleve/pdf'
+    | '/eleve/performances'
+    | '/eleve/plan'
+    | '/eleve/quiz'
+    | '/enseignant/analyses'
+    | '/enseignant/banque'
+    | '/enseignant/classement'
+    | '/enseignant/editeur'
+    | '/enseignant/export'
+    | '/enseignant/fiche-eleve'
+    | '/enseignant/importer'
+    | '/enseignant/nouveau-quiz'
+    | '/enseignant/pdf'
+    | '/enseignant/questions-pretes'
+    | '/enseignant/quiz'
+    | '/enseignant/resultats'
+    | '/enseignant/resultats-eleves'
+    | '/enseignant/succes'
+    | '/inscription/$role'
+    | '/eleve/'
+    | '/enseignant/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EleveRoute: typeof EleveRouteWithChildren
+  EnseignantRoute: typeof EnseignantRouteWithChildren
+  PasserLeQuizRoute: typeof PasserLeQuizRoute
+  ConnexionRoleRoute: typeof ConnexionRoleRoute
+  InscriptionRoleRoute: typeof InscriptionRoleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +367,258 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/eleve': {
+      id: '/eleve'
+      path: '/eleve'
+      fullPath: '/eleve'
+      preLoaderRoute: typeof EleveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/enseignant': {
+      id: '/enseignant'
+      path: '/enseignant'
+      fullPath: '/enseignant'
+      preLoaderRoute: typeof EnseignantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/passer-le-quiz': {
+      id: '/passer-le-quiz'
+      path: '/passer-le-quiz'
+      fullPath: '/passer-le-quiz'
+      preLoaderRoute: typeof PasserLeQuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connexion/$role': {
+      id: '/connexion/$role'
+      path: '/connexion/$role'
+      fullPath: '/connexion/$role'
+      preLoaderRoute: typeof ConnexionRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/eleve/': {
+      id: '/eleve/'
+      path: '/'
+      fullPath: '/eleve/'
+      preLoaderRoute: typeof EleveIndexRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/eleve/consignes': {
+      id: '/eleve/consignes'
+      path: '/consignes'
+      fullPath: '/eleve/consignes'
+      preLoaderRoute: typeof EleveConsignesRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/eleve/pdf': {
+      id: '/eleve/pdf'
+      path: '/pdf'
+      fullPath: '/eleve/pdf'
+      preLoaderRoute: typeof ElevePdfRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/eleve/performances': {
+      id: '/eleve/performances'
+      path: '/performances'
+      fullPath: '/eleve/performances'
+      preLoaderRoute: typeof ElevePerformancesRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/eleve/plan': {
+      id: '/eleve/plan'
+      path: '/plan'
+      fullPath: '/eleve/plan'
+      preLoaderRoute: typeof ElevePlanRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/eleve/quiz': {
+      id: '/eleve/quiz'
+      path: '/quiz'
+      fullPath: '/eleve/quiz'
+      preLoaderRoute: typeof EleveQuizRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/enseignant/': {
+      id: '/enseignant/'
+      path: '/'
+      fullPath: '/enseignant/'
+      preLoaderRoute: typeof EnseignantIndexRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/analyses': {
+      id: '/enseignant/analyses'
+      path: '/analyses'
+      fullPath: '/enseignant/analyses'
+      preLoaderRoute: typeof EnseignantAnalysesRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/banque': {
+      id: '/enseignant/banque'
+      path: '/banque'
+      fullPath: '/enseignant/banque'
+      preLoaderRoute: typeof EnseignantBanqueRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/classement': {
+      id: '/enseignant/classement'
+      path: '/classement'
+      fullPath: '/enseignant/classement'
+      preLoaderRoute: typeof EnseignantClassementRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/editeur': {
+      id: '/enseignant/editeur'
+      path: '/editeur'
+      fullPath: '/enseignant/editeur'
+      preLoaderRoute: typeof EnseignantEditeurRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/export': {
+      id: '/enseignant/export'
+      path: '/export'
+      fullPath: '/enseignant/export'
+      preLoaderRoute: typeof EnseignantExportRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/fiche-eleve': {
+      id: '/enseignant/fiche-eleve'
+      path: '/fiche-eleve'
+      fullPath: '/enseignant/fiche-eleve'
+      preLoaderRoute: typeof EnseignantFicheEleveRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/importer': {
+      id: '/enseignant/importer'
+      path: '/importer'
+      fullPath: '/enseignant/importer'
+      preLoaderRoute: typeof EnseignantImporterRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/nouveau-quiz': {
+      id: '/enseignant/nouveau-quiz'
+      path: '/nouveau-quiz'
+      fullPath: '/enseignant/nouveau-quiz'
+      preLoaderRoute: typeof EnseignantNouveauQuizRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/pdf': {
+      id: '/enseignant/pdf'
+      path: '/pdf'
+      fullPath: '/enseignant/pdf'
+      preLoaderRoute: typeof EnseignantPdfRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/questions-pretes': {
+      id: '/enseignant/questions-pretes'
+      path: '/questions-pretes'
+      fullPath: '/enseignant/questions-pretes'
+      preLoaderRoute: typeof EnseignantQuestionsPretesRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/quiz': {
+      id: '/enseignant/quiz'
+      path: '/quiz'
+      fullPath: '/enseignant/quiz'
+      preLoaderRoute: typeof EnseignantQuizRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/resultats': {
+      id: '/enseignant/resultats'
+      path: '/resultats'
+      fullPath: '/enseignant/resultats'
+      preLoaderRoute: typeof EnseignantResultatsRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/resultats-eleves': {
+      id: '/enseignant/resultats-eleves'
+      path: '/resultats-eleves'
+      fullPath: '/enseignant/resultats-eleves'
+      preLoaderRoute: typeof EnseignantResultatsElevesRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/succes': {
+      id: '/enseignant/succes'
+      path: '/succes'
+      fullPath: '/enseignant/succes'
+      preLoaderRoute: typeof EnseignantSuccesRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/inscription/$role': {
+      id: '/inscription/$role'
+      path: '/inscription/$role'
+      fullPath: '/inscription/$role'
+      preLoaderRoute: typeof InscriptionRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface EleveRouteChildren {
+  EleveConsignesRoute: typeof EleveConsignesRoute
+  ElevePdfRoute: typeof ElevePdfRoute
+  ElevePerformancesRoute: typeof ElevePerformancesRoute
+  ElevePlanRoute: typeof ElevePlanRoute
+  EleveQuizRoute: typeof EleveQuizRoute
+  EleveIndexRoute: typeof EleveIndexRoute
+}
+
+const EleveRouteChildren: EleveRouteChildren = {
+  EleveConsignesRoute: EleveConsignesRoute,
+  ElevePdfRoute: ElevePdfRoute,
+  ElevePerformancesRoute: ElevePerformancesRoute,
+  ElevePlanRoute: ElevePlanRoute,
+  EleveQuizRoute: EleveQuizRoute,
+  EleveIndexRoute: EleveIndexRoute,
+}
+
+const EleveRouteWithChildren = EleveRoute._addFileChildren(EleveRouteChildren)
+
+interface EnseignantRouteChildren {
+  EnseignantAnalysesRoute: typeof EnseignantAnalysesRoute
+  EnseignantBanqueRoute: typeof EnseignantBanqueRoute
+  EnseignantClassementRoute: typeof EnseignantClassementRoute
+  EnseignantEditeurRoute: typeof EnseignantEditeurRoute
+  EnseignantExportRoute: typeof EnseignantExportRoute
+  EnseignantFicheEleveRoute: typeof EnseignantFicheEleveRoute
+  EnseignantImporterRoute: typeof EnseignantImporterRoute
+  EnseignantNouveauQuizRoute: typeof EnseignantNouveauQuizRoute
+  EnseignantPdfRoute: typeof EnseignantPdfRoute
+  EnseignantQuestionsPretesRoute: typeof EnseignantQuestionsPretesRoute
+  EnseignantQuizRoute: typeof EnseignantQuizRoute
+  EnseignantResultatsRoute: typeof EnseignantResultatsRoute
+  EnseignantResultatsElevesRoute: typeof EnseignantResultatsElevesRoute
+  EnseignantSuccesRoute: typeof EnseignantSuccesRoute
+  EnseignantIndexRoute: typeof EnseignantIndexRoute
+}
+
+const EnseignantRouteChildren: EnseignantRouteChildren = {
+  EnseignantAnalysesRoute: EnseignantAnalysesRoute,
+  EnseignantBanqueRoute: EnseignantBanqueRoute,
+  EnseignantClassementRoute: EnseignantClassementRoute,
+  EnseignantEditeurRoute: EnseignantEditeurRoute,
+  EnseignantExportRoute: EnseignantExportRoute,
+  EnseignantFicheEleveRoute: EnseignantFicheEleveRoute,
+  EnseignantImporterRoute: EnseignantImporterRoute,
+  EnseignantNouveauQuizRoute: EnseignantNouveauQuizRoute,
+  EnseignantPdfRoute: EnseignantPdfRoute,
+  EnseignantQuestionsPretesRoute: EnseignantQuestionsPretesRoute,
+  EnseignantQuizRoute: EnseignantQuizRoute,
+  EnseignantResultatsRoute: EnseignantResultatsRoute,
+  EnseignantResultatsElevesRoute: EnseignantResultatsElevesRoute,
+  EnseignantSuccesRoute: EnseignantSuccesRoute,
+  EnseignantIndexRoute: EnseignantIndexRoute,
+}
+
+const EnseignantRouteWithChildren = EnseignantRoute._addFileChildren(
+  EnseignantRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EleveRoute: EleveRouteWithChildren,
+  EnseignantRoute: EnseignantRouteWithChildren,
+  PasserLeQuizRoute: PasserLeQuizRoute,
+  ConnexionRoleRoute: ConnexionRoleRoute,
+  InscriptionRoleRoute: InscriptionRoleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
