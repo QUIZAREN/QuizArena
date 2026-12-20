@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./kit";
 
-export type NavItem = { to: LinkProps["to"]; label: string; icon: LucideIcon };
+export type NavItem = { to: NonNullable<LinkProps["to"]>; label: string; icon: LucideIcon };
 export type NavGroup = { title: string | null; items: NavItem[] };
 
 export function SpaceShell({
