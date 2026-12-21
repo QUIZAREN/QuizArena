@@ -29,6 +29,7 @@ import { Route as EnseignantBanqueRouteImport } from './routes/enseignant.banque
 import { Route as EnseignantClassementRouteImport } from './routes/enseignant.classement'
 import { Route as EnseignantClassesRouteImport } from './routes/enseignant.classes'
 import { Route as EnseignantEditeurRouteImport } from './routes/enseignant.editeur'
+import { Route as EnseignantEmploiDuTempsRouteImport } from './routes/enseignant.emploi-du-temps'
 import { Route as EnseignantExportRouteImport } from './routes/enseignant.export'
 import { Route as EnseignantFicheEleveRouteImport } from './routes/enseignant.fiche-eleve'
 import { Route as EnseignantImporterRouteImport } from './routes/enseignant.importer'
@@ -142,6 +143,11 @@ const EnseignantEditeurRoute = EnseignantEditeurRouteImport.update({
   path: '/editeur',
   getParentRoute: () => EnseignantRoute,
 } as any)
+const EnseignantEmploiDuTempsRoute = EnseignantEmploiDuTempsRouteImport.update({
+  id: '/emploi-du-temps',
+  path: '/emploi-du-temps',
+  getParentRoute: () => EnseignantRoute,
+} as any)
 const EnseignantExportRoute = EnseignantExportRouteImport.update({
   id: '/export',
   path: '/export',
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/enseignant/classement': typeof EnseignantClassementRoute
   '/enseignant/classes': typeof EnseignantClassesRoute
   '/enseignant/editeur': typeof EnseignantEditeurRoute
+  '/enseignant/emploi-du-temps': typeof EnseignantEmploiDuTempsRoute
   '/enseignant/export': typeof EnseignantExportRoute
   '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
   '/enseignant/importer': typeof EnseignantImporterRoute
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/enseignant/classement': typeof EnseignantClassementRoute
   '/enseignant/classes': typeof EnseignantClassesRoute
   '/enseignant/editeur': typeof EnseignantEditeurRoute
+  '/enseignant/emploi-du-temps': typeof EnseignantEmploiDuTempsRoute
   '/enseignant/export': typeof EnseignantExportRoute
   '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
   '/enseignant/importer': typeof EnseignantImporterRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/enseignant/classement': typeof EnseignantClassementRoute
   '/enseignant/classes': typeof EnseignantClassesRoute
   '/enseignant/editeur': typeof EnseignantEditeurRoute
+  '/enseignant/emploi-du-temps': typeof EnseignantEmploiDuTempsRoute
   '/enseignant/export': typeof EnseignantExportRoute
   '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
   '/enseignant/importer': typeof EnseignantImporterRoute
@@ -327,6 +336,7 @@ export interface FileRouteTypes {
     | '/enseignant/classement'
     | '/enseignant/classes'
     | '/enseignant/editeur'
+    | '/enseignant/emploi-du-temps'
     | '/enseignant/export'
     | '/enseignant/fiche-eleve'
     | '/enseignant/importer'
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/enseignant/classement'
     | '/enseignant/classes'
     | '/enseignant/editeur'
+    | '/enseignant/emploi-du-temps'
     | '/enseignant/export'
     | '/enseignant/fiche-eleve'
     | '/enseignant/importer'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/enseignant/classement'
     | '/enseignant/classes'
     | '/enseignant/editeur'
+    | '/enseignant/emploi-du-temps'
     | '/enseignant/export'
     | '/enseignant/fiche-eleve'
     | '/enseignant/importer'
@@ -562,6 +574,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnseignantEditeurRouteImport
       parentRoute: typeof EnseignantRoute
     }
+    '/enseignant/emploi-du-temps': {
+      id: '/enseignant/emploi-du-temps'
+      path: '/emploi-du-temps'
+      fullPath: '/enseignant/emploi-du-temps'
+      preLoaderRoute: typeof EnseignantEmploiDuTempsRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
     '/enseignant/export': {
       id: '/enseignant/export'
       path: '/export'
@@ -685,6 +704,7 @@ interface EnseignantRouteChildren {
   EnseignantClassementRoute: typeof EnseignantClassementRoute
   EnseignantClassesRoute: typeof EnseignantClassesRoute
   EnseignantEditeurRoute: typeof EnseignantEditeurRoute
+  EnseignantEmploiDuTempsRoute: typeof EnseignantEmploiDuTempsRoute
   EnseignantExportRoute: typeof EnseignantExportRoute
   EnseignantFicheEleveRoute: typeof EnseignantFicheEleveRoute
   EnseignantImporterRoute: typeof EnseignantImporterRoute
@@ -705,6 +725,7 @@ const EnseignantRouteChildren: EnseignantRouteChildren = {
   EnseignantClassementRoute: EnseignantClassementRoute,
   EnseignantClassesRoute: EnseignantClassesRoute,
   EnseignantEditeurRoute: EnseignantEditeurRoute,
+  EnseignantEmploiDuTempsRoute: EnseignantEmploiDuTempsRoute,
   EnseignantExportRoute: EnseignantExportRoute,
   EnseignantFicheEleveRoute: EnseignantFicheEleveRoute,
   EnseignantImporterRoute: EnseignantImporterRoute,

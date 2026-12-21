@@ -3,6 +3,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  CalendarClock,
   Download,
   FileText,
   GraduationCap,
@@ -30,6 +31,7 @@ const groups: NavGroup[] = [
     items: [
       { to: "/enseignant", label: "Accueil", icon: Home },
       { to: "/enseignant/classes", label: "Classes et groupes", icon: GraduationCap },
+      { to: "/enseignant/emploi-du-temps", label: "Emploi du temps", icon: CalendarClock },
       { to: "/enseignant/quiz", label: "Mes quiz", icon: ListChecks },
       { to: "/enseignant/nouveau-quiz", label: "Nouveau quiz", icon: PlusCircle },
       { to: "/enseignant/editeur", label: "Éditeur de questions", icon: PencilLine },

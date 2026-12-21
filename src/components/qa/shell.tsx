@@ -5,6 +5,7 @@ import { LogOut, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
 import { Logo } from "./kit";
+import { ThemeToggle } from "./theme-toggle";
 
 export type NavItem = { to: NonNullable<LinkProps["to"]>; label: string; icon: LucideIcon };
 export type NavGroup = { title: string | null; items: NavItem[] };
@@ -75,6 +76,7 @@ export function SpaceShell({
               <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
             </div>
           ) : null}
+          <ThemeToggle variant="row" />
           <button
             type="button"
             onClick={() => void handleSignOut()}
@@ -92,14 +94,17 @@ export function SpaceShell({
             <Logo />
             <span className="truncate text-sm text-muted-foreground">· {module}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground"
-          >
-            <LogOut className="size-4" />
-            <span>Sortir</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle variant="icon" />
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground"
+            >
+              <LogOut className="size-4" />
+              <span>Sortir</span>
+            </button>
+          </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-2" aria-label={`${module}, onglets`}>
           {all.map((item) => {

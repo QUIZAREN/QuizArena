@@ -34,6 +34,11 @@ import {
   publishQuiz,
   type TeacherQuizListItem,
 } from "@/lib/api/quizzes";
+import {
+  djangoTeacherApi,
+  getSyncedDjangoQuizId,
+  setSyncedDjangoQuizId,
+} from "@/lib/api/django-teacher";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatDateTimeFr, QUIZ_STATUS_LABELS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
@@ -77,7 +82,13 @@ function MesQuiz() {
     void queryClient.invalidateQueries({ queryKey: ["teacher", "quizzes", profile?.id] });
 
   const publishMutation = useMutation({
-    mutationFn: publishQuiz,
+    mutationFn: async (id: string) => {
+      await publishQuiz(id);
+      const djangoId = getSyncedDjangoQuizId(id);
+      if (djangoId) {
+        await djangoTeacherApi.updateQuiz(djangoId, { status: "published" }).catch(() => undefined);
+      }
+    },
     onSuccess: () => {
       toast.success("Quiz publié");
       invalidate();
@@ -86,7 +97,13 @@ function MesQuiz() {
   });
 
   const archiveMutation = useMutation({
-    mutationFn: archiveQuiz,
+    mutationFn: async (id: string) => {
+      await archiveQuiz(id);
+      const djangoId = getSyncedDjangoQuizId(id);
+      if (djangoId) {
+        await djangoTeacherApi.updateQuiz(djangoId, { status: "archived" }).catch(() => undefined);
+      }
+    },
     onSuccess: () => {
       toast.success("Quiz archivé");
       invalidate();
@@ -104,7 +121,14 @@ function MesQuiz() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: deleteQuiz,
+    mutationFn: async (id: string) => {
+      await deleteQuiz(id);
+      const djangoId = getSyncedDjangoQuizId(id);
+      if (djangoId) {
+        await djangoTeacherApi.deleteQuiz(djangoId).catch(() => undefined);
+        setSyncedDjangoQuizId(id, null);
+      }
+    },
     onSuccess: () => {
       toast.success("Quiz supprimé");
       setToDelete(null);

@@ -25,6 +25,13 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Python / Django backend
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+*.py[cod]
+backend/db.sqlite3
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

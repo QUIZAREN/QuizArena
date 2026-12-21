@@ -3,6 +3,7 @@ import { BarChart3, BookOpen, GraduationCap, PencilLine, Timer } from "lucide-re
 
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/qa/kit";
+import { ThemeToggle } from "@/components/qa/theme-toggle";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
@@ -54,6 +55,7 @@ function Index() {
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between gap-3 px-4 md:px-10">
           <Logo />
           <div className="flex items-center gap-2">
+            <ThemeToggle variant="icon" />
             <Button asChild variant="outline" className="hidden sm:inline-flex">
               <Link to="/" hash="roles">
                 Se connecter

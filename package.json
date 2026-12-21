@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "backend": "backend\\.venv\\Scripts\\python.exe backend\\manage.py runserver 8000",
+    "backend:test": "backend\\.venv\\Scripts\\python.exe backend\\manage.py test quizzes",
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",

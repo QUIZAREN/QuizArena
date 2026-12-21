@@ -14,6 +14,7 @@ import {
 import { ASSESSMENT_TYPE_LABELS } from "@/lib/domain/assessment";
 import type { AssessmentType } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "./theme-toggle";
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -443,9 +444,12 @@ export function SelectField({
 export function AuthLayout({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col items-center px-4 py-10">
-      <Link to="/" aria-label="QuizArena, retour à l’accueil">
-        <Logo />
-      </Link>
+      <div className="flex w-full max-w-[420px] items-center justify-between">
+        <Link to="/" aria-label="QuizArena, retour à l’accueil">
+          <Logo />
+        </Link>
+        <ThemeToggle variant="icon" />
+      </div>
       <main className="mt-8 w-full max-w-[420px] rounded-[14px] border bg-card p-6 sm:p-8">
         <StatusBadge tone="primary">{label}</StatusBadge>
         {children}

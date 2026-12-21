@@ -15,4 +15,18 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    server: {
+      proxy: {
+        "/api": {
+          target: process.env["VITE_DJANGO_API_URL"] || "http://127.0.0.1:8000",
+          changeOrigin: true,
+        },
+        "/docs": {
+          target: process.env["VITE_DJANGO_API_URL"] || "http://127.0.0.1:8000",
+          changeOrigin: true,
+        },
+      },
+    },
+  },
 });

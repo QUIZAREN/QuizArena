@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, Search, Trash2 } from "lucide-react";
+import { Download, Loader2, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,9 @@ import {
   type Tone,
 } from "@/components/qa/kit";
 import { deleteQuestion, listTeacherQuestions } from "@/lib/api/questions";
+import { djangoTeacherApi } from "@/lib/api/django-teacher";
 import { useAuth } from "@/lib/auth/auth-context";
+import { deliverFile } from "@/lib/download";
 import { DIFFICULTY_LABELS, SOURCE_LABELS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { searchText } from "@/lib/search";
@@ -96,6 +98,40 @@ function Banque() {
       <PageHeader
         title="Banque de questions"
         subtitle={`${all.length} question${all.length > 1 ? "s" : ""} réutilisable${all.length > 1 ? "s" : ""} dans vos quiz.`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                try {
+                  const blob = await djangoTeacherApi.exportQuestionsBlob("csv");
+                  await deliverFile(blob, "banque-questions-quizarena.csv");
+                  toast.success("Export CSV téléchargé");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Export CSV impossible.");
+                }
+              }}
+            >
+              <Download className="size-4" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                try {
+                  const blob = await djangoTeacherApi.exportQuestionsBlob("json");
+                  await deliverFile(blob, "banque-questions-quizarena.json");
+                  toast.success("Export JSON téléchargé");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Export JSON impossible.");
+                }
+              }}
+            >
+              <Download className="size-4" /> Export JSON
+            </Button>
+          </div>
+        }
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <FilterPills

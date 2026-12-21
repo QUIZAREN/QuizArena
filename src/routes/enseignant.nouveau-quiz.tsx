@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,15 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, Panel, SelectField, Stepper, TextField } from "@/components/qa/kit";
 import { listTeacherClasses, searchStudentsForTeacher } from "@/lib/api/classes";
+import {
+  DjangoApiError,
+  djangoTeacherApi,
+  getSyncedDjangoQuizId,
+  setSyncedDjangoQuizId,
+  toWallClockIso,
+  type DjangoAvailabilityResult,
+  type DjangoGroup,
+} from "@/lib/api/django-teacher";
 import { getTeacherQuizDetail, publishQuiz, saveQuizDraft } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
@@ -66,6 +75,11 @@ function NouveauQuiz() {
   const [devoirDeadline, setDevoirDeadline] = useState("");
   const [devoirDurationMinutes, setDevoirDurationMinutes] = useState("20");
   const [testStart, setTestStart] = useState("");
+  const [djangoGroups, setDjangoGroups] = useState<DjangoGroup[]>([]);
+  const [scheduleGroupId, setScheduleGroupId] = useState<string>("");
+  const [scheduleDuration, setScheduleDuration] = useState("25");
+  const [availability, setAvailability] = useState<DjangoAvailabilityResult | null>(null);
+  const [checkingAvail, setCheckingAvail] = useState(false);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [selectedClassIds, setSelectedClassIds] = useState<string[]>([]);
   const [pointsDefault, setPointsDefault] = useState("2");
@@ -93,6 +107,53 @@ function NouveauQuiz() {
     queryFn: () => getTeacherQuizDetail(quizId!),
     enabled: Boolean(quizId),
   });
+
+  useEffect(() => {
+    djangoTeacherApi
+      .listGroups()
+      .then((res) => {
+        setDjangoGroups(res.groups);
+        if (res.groups[0]) setScheduleGroupId(String(res.groups[0].id));
+      })
+      .catch(() => {
+        // Backend Django optionnel si non démarré
+      });
+  }, []);
+
+  useEffect(() => {
+    if (assessmentType !== "test" || !scheduleGroupId || !testStart) {
+      setAvailability(null);
+      return;
+    }
+    const [datePart, timePart] = testStart.split("T");
+    if (!datePart || !timePart) return;
+    let cancelled = false;
+    setCheckingAvail(true);
+    const timer = setTimeout(() => {
+      const existingDjangoId = quizId ? getSyncedDjangoQuizId(quizId) : undefined;
+      djangoTeacherApi
+        .checkAvailability({
+          group_id: Number(scheduleGroupId),
+          date: datePart,
+          start_time: timePart.slice(0, 5),
+          duration_minutes: Math.max(5, Number(scheduleDuration) || 25),
+          ...(existingDjangoId ? { exclude_quiz_id: existingDjangoId } : {}),
+        })
+        .then((res) => {
+          if (!cancelled) setAvailability(res);
+        })
+        .catch(() => {
+          if (!cancelled) setAvailability(null);
+        })
+        .finally(() => {
+          if (!cancelled) setCheckingAvail(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [assessmentType, scheduleGroupId, testStart, scheduleDuration, quizId]);
 
   useEffect(() => {
     if (!quizId || !existingQuery.data || hydrated) return;
@@ -164,6 +225,12 @@ function NouveauQuiz() {
       setValidationError("Renseignez la date et l’heure prévues pour le test.");
       return false;
     }
+    if (scheduleGroupId && testStart && availability && !availability.available) {
+      setValidationError(
+        `Le groupe ${availability.group.name} est occupé sur ce créneau (${availability.start_time}–${availability.end_time}). Choisissez un autre horaire libre.`,
+      );
+      return false;
+    }
     if (strictForPublish && selectedStudentIds.length === 0 && selectedClassIds.length === 0) {
       setValidationError("Sélectionnez au moins un élève ou une classe pour ce test.");
       return false;
@@ -174,6 +241,58 @@ function NouveauQuiz() {
   const saveMutation = useMutation({
     mutationFn: async (mode: "draft" | "publish") => {
       if (!profile) throw new Error("Session enseignant introuvable.");
+
+      // For a live test assigned to a timetable group, sync it with the Django backend first
+      // so conflicts return HTTP 409 and the group's programmed live tests list updates immediately.
+      const existingDjangoId = quizId ? getSyncedDjangoQuizId(quizId) : undefined;
+      let syncedDjangoQuizId: number | null = existingDjangoId ?? null;
+      const shouldSyncLiveTest =
+        assessmentType === "test" && Boolean(scheduleGroupId) && Boolean(testStart);
+
+      if (shouldSyncLiveTest) {
+        const wallClockIso = toWallClockIso(testStart);
+        const livePayload = {
+          teacher_id: profile.id,
+          title: title.trim(),
+          description: description.trim(),
+          subject,
+          grade_level: gradeLevel,
+          group_id: Number(scheduleGroupId),
+          assessment_type: "test" as const,
+          status: mode === "publish" ? ("published" as const) : ("draft" as const),
+          scheduled_start_at: wallClockIso,
+          duration_minutes: Math.max(5, Number(scheduleDuration) || 25),
+          points_per_question_default: Number(pointsDefault) || 2,
+          passing_score_percent: Number(passingScore) || 50,
+          max_attempts: 1,
+          show_correction: showCorrection,
+          shuffle_questions: false,
+        };
+        try {
+          if (existingDjangoId) {
+            const res = await djangoTeacherApi.updateQuiz(existingDjangoId, livePayload);
+            syncedDjangoQuizId = res.quiz.id;
+          } else {
+            const res = await djangoTeacherApi.createQuiz({
+              ...livePayload,
+              status: "draft",
+            });
+            syncedDjangoQuizId = res.quiz.id;
+          }
+        } catch (err) {
+          if (err instanceof DjangoApiError && err.status === 409) {
+            const avail = err.data["availability"] as DjangoAvailabilityResult | undefined;
+            if (avail) setAvailability(avail);
+            setStep(1);
+            throw new Error(err.message);
+          }
+          // If Django backend is offline (status 0), don't block Supabase save
+          if (!(err instanceof DjangoApiError && err.status === 0)) {
+            throw err;
+          }
+        }
+      }
+
       const saved = await saveQuizDraft({
         quizId,
         teacherId: profile.id,
@@ -198,14 +317,24 @@ function NouveauQuiz() {
         classIds: assessmentType === "revision" ? [] : selectedClassIds,
       });
 
+      if (syncedDjangoQuizId !== null) {
+        setSyncedDjangoQuizId(saved.id, syncedDjangoQuizId);
+      }
+
       if (mode === "publish") {
         await publishQuiz(saved.id);
+        if (syncedDjangoQuizId !== null) {
+          await djangoTeacherApi
+            .updateQuiz(syncedDjangoQuizId, { status: "published" })
+            .catch(() => undefined);
+        }
       }
       return { saved, mode };
     },
     onSuccess: ({ saved, mode }) => {
       void queryClient.invalidateQueries({ queryKey: ["teacher", "quizzes", profile?.id] });
       void queryClient.invalidateQueries({ queryKey: ["teacher", "quiz", saved.id] });
+      void queryClient.invalidateQueries({ queryKey: ["django", "timetable"] });
       if (mode === "publish") {
         toast.success("Quiz publié !");
         void navigate({ to: "/enseignant/quiz" });
@@ -368,7 +497,7 @@ function NouveauQuiz() {
 
             {assessmentType === "test" ? (
               <div className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <TextField
                     id="test-debut"
                     label="Date et heure de début synchronisé"
@@ -379,7 +508,103 @@ function NouveauQuiz() {
                       setValidationError(null);
                     }}
                   />
+                  <div className="space-y-1.5">
+                    <Label htmlFor="test-group-check">Groupe (vérif. emploi du temps)</Label>
+                    <select
+                      id="test-group-check"
+                      className="h-10 w-full rounded-[9px] border bg-card px-3 text-sm"
+                      value={scheduleGroupId}
+                      onChange={(e) => setScheduleGroupId(e.target.value)}
+                    >
+                      <option value="">Choisir un groupe</option>
+                      {djangoGroups.map((g) => (
+                        <option key={g.id} value={String(g.id)}>
+                          {g.name} ({g.student_count} él.)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <TextField
+                    id="test-duration-check"
+                    label="Durée estimée (minutes)"
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={scheduleDuration}
+                    onChange={(e) => setScheduleDuration(e.target.value)}
+                  />
                 </div>
+
+                {testStart && scheduleGroupId ? (
+                  <div
+                    role="status"
+                    className={cn(
+                      "rounded-[12px] border p-4",
+                      checkingAvail && "bg-muted/50",
+                      !checkingAvail && availability?.available && "border-success bg-success-soft text-success-text",
+                      !checkingAvail && availability && !availability.available && "border-danger bg-danger-soft text-danger-text",
+                    )}
+                  >
+                    {checkingAvail ? (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Clock className="size-4 animate-spin" /> Vérification de la disponibilité dans l’emploi du temps…
+                      </p>
+                    ) : availability?.available ? (
+                      <div className="flex items-start gap-2.5">
+                        <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
+                        <div>
+                          <p className="font-semibold">
+                            Groupe {availability.group.name} disponible sur ce créneau !
+                          </p>
+                          <p className="text-sm opacity-90">
+                            {availability.day_label} {availability.date} de {availability.start_time} à{" "}
+                            {availability.end_time}.
+                          </p>
+                        </div>
+                      </div>
+                    ) : availability ? (
+                      <div className="space-y-2.5">
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+                          <div>
+                            <p className="font-semibold">
+                              Conflit détecté : le groupe {availability.group.name} est occupé !
+                            </p>
+                            <ul className="mt-1 list-disc pl-4 text-sm">
+                              {availability.conflicts.map((c, idx) => (
+                                <li key={idx}>
+                                  <strong>{c.title}</strong> ({c.start_time}–{c.end_time}) — {c.detail}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                        {availability.suggested_slots.length > 0 ? (
+                          <div className="border-t border-danger-text/20 pt-2">
+                            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase">
+                              <CalendarCheck className="size-3.5" /> Horaires libres proposés :
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {availability.suggested_slots.map((slot) => (
+                                <Button
+                                  key={`${slot.date}-${slot.start_time}`}
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="bg-card text-foreground hover:bg-primary-soft"
+                                  onClick={() => setTestStart(`${slot.date}T${slot.start_time}`)}
+                                >
+                                  {slot.day_label} {slot.start_time}–{slot.end_time}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 <div className="rounded-[9px] border bg-muted p-4">
                   <h3 className="text-sm font-semibold">Paramètres fixes du test</h3>
                   <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
