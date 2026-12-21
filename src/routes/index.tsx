@@ -117,7 +117,16 @@ function Index() {
       <footer className="border-t bg-card">
         <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-muted-foreground md:px-10">
           <span>© 2026 QuizArena</span>
-          <span>La plateforme de quiz pour les écoles</span>
+          <div className="flex items-center gap-4">
+            <span>La plateforme de quiz pour les écoles</span>
+            <Link
+              to="/connexion/$role"
+              params={{ role: "admin" }}
+              className="hover:text-foreground hover:underline"
+            >
+              Administration
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

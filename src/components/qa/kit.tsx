@@ -11,6 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ASSESSMENT_TYPE_LABELS } from "@/lib/domain/assessment";
+import type { AssessmentType } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 
 export function Logo({ className }: { className?: string }) {
@@ -23,8 +25,20 @@ export function Logo({ className }: { className?: string }) {
     >
       <svg viewBox="0 0 32 32" className="size-7 shrink-0" aria-hidden="true">
         <rect width="32" height="32" rx="9" className="fill-primary" />
-        <circle cx="15" cy="15" r="7" fill="none" strokeWidth="3" className="stroke-primary-foreground" />
-        <path d="M19.5 19.5 25 25" strokeWidth="3" strokeLinecap="round" className="stroke-primary-foreground" />
+        <circle
+          cx="15"
+          cy="15"
+          r="7"
+          fill="none"
+          strokeWidth="3"
+          className="stroke-primary-foreground"
+        />
+        <path
+          d="M19.5 19.5 25 25"
+          strokeWidth="3"
+          strokeLinecap="round"
+          className="stroke-primary-foreground"
+        />
       </svg>
       QuizArena
     </span>
@@ -100,13 +114,37 @@ const statusTones: Record<string, Tone> = {
   Publié: "success",
   Fait: "success",
   Validée: "success",
+  Remis: "success",
+  Terminé: "success",
+  Approuvé: "success",
   Brouillon: "neutral",
   "À venir": "neutral",
+  "Non commencé": "neutral",
   Archivé: "faint",
+  Clôturé: "faint",
   Bientôt: "warning",
+  "En attente": "warning",
+  "En cours": "primary",
   Ouvert: "primary",
   Prochain: "primary",
+  "Salle d’attente ouverte": "warning",
+  "En direct": "danger",
+  Expiré: "danger",
+  "Invalide – Suspicion de fraude": "danger",
+  "Pénalisé SmartGuard": "warning",
+  Refusé: "danger",
+  Suspendu: "danger",
 };
+
+const assessmentTypeTones: Record<AssessmentType, Tone> = {
+  revision: "success",
+  devoir: "primary",
+  test: "warning",
+};
+
+export function AssessmentTypeBadge({ type }: { type: AssessmentType }) {
+  return <StatusBadge tone={assessmentTypeTones[type]}>{ASSESSMENT_TYPE_LABELS[type]}</StatusBadge>;
+}
 
 export function statusTone(status: string): Tone {
   return statusTones[status] ?? "neutral";
@@ -217,7 +255,14 @@ export function Ring({
       aria-label={label ? `${value} % ${label}` : `${value} %`}
     >
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-muted" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          strokeWidth={stroke}
+          className="stroke-muted"
+        />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -241,7 +286,13 @@ export function Ring({
 export const thCls = "px-5 py-3 text-[13px] font-medium text-muted-foreground whitespace-nowrap";
 export const tdCls = "border-t px-5 py-3.5 align-middle";
 
-export function DataTable({ children, minWidth = 640 }: { children: ReactNode; minWidth?: number }) {
+export function DataTable({
+  children,
+  minWidth = 640,
+}: {
+  children: ReactNode;
+  minWidth?: number;
+}) {
   return (
     <div className="overflow-hidden rounded-[14px] border bg-card">
       <div className="overflow-x-auto">
@@ -257,7 +308,11 @@ export function Stepper({ steps, current }: { steps: readonly string[]; current:
   return (
     <ol className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2">
       {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-3" aria-current={i === current ? "step" : undefined}>
+        <li
+          key={s}
+          className="flex items-center gap-3"
+          aria-current={i === current ? "step" : undefined}
+        >
           <span
             className={cn(
               "flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold",
@@ -268,7 +323,12 @@ export function Stepper({ steps, current }: { steps: readonly string[]; current:
           >
             {i < current ? <Check className="size-4" /> : i + 1}
           </span>
-          <span className={cn("text-sm font-medium", i === current ? "text-foreground" : "text-muted-foreground")}>
+          <span
+            className={cn(
+              "text-sm font-medium",
+              i === current ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
             {s}
           </span>
           {i < steps.length - 1 ? <span className="hidden h-px w-8 bg-border sm:block" /> : null}
@@ -362,7 +422,10 @@ export function SelectField({
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger id={id} className="h-10 w-full rounded-[9px] bg-card text-[15px] shadow-none">
+        <SelectTrigger
+          id={id}
+          className="h-10 w-full rounded-[9px] bg-card text-[15px] shadow-none"
+        >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>

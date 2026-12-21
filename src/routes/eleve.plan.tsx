@@ -1,49 +1,118 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Loader2 } from "lucide-react";
 
-import { PageHeader, Panel, StatusBadge, statusTone } from "@/components/qa/kit";
+import { Button } from "@/components/ui/button";
+import { PageHeader, Panel, StatusBadge, scoreTone } from "@/components/qa/kit";
+import { listStudentHistory } from "@/lib/api/analytics";
+import { listStudentQuizzes } from "@/lib/api/quizzes";
+import { useAuth } from "@/lib/auth/auth-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/eleve/plan")({
-  head: () => seo("Plan de révision", "Votre plan de révision de la semaine, jour par jour."),
+  head: () => seo("Plan de révision", "Suggestions de révision basées sur vos résultats réels."),
   component: Plan,
 });
 
-const days = [
-  { jour: "Lun", titre: "Additionner des fractions", detail: "8 questions · 10 min", statut: "Fait" },
-  { jour: "Mar", titre: "Comparer des fractions", detail: "10 questions · 12 min", statut: "Prochain" },
-  { jour: "Mer", titre: "Diviser des fractions", detail: "8 questions · 10 min", statut: "À venir" },
-  { jour: "Jeu", titre: "Quiz blanc : fractions et décimaux", detail: "10 questions · 20 min", statut: "À venir" },
-];
-
 function Plan() {
+  const { profile } = useAuth();
+  const historyQuery = useQuery({
+    queryKey: ["student", "history", profile?.id],
+    queryFn: () => listStudentHistory(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+  const quizzesQuery = useQuery({
+    queryKey: ["student", "quizzes"],
+    queryFn: listStudentQuizzes,
+    enabled: Boolean(profile?.id),
+  });
+
+  const graded = (historyQuery.data ?? []).filter(
+    (h) => h.status === "submitted" && h.score_percent !== null,
+  );
+  const bySubject = new Map<string, number[]>();
+  for (const h of graded) {
+    const arr = bySubject.get(h.subject) ?? [];
+    arr.push(h.score_percent ?? 0);
+    bySubject.set(h.subject, arr);
+  }
+  const priorities = Array.from(bySubject.entries())
+    .map(([subject, scores]) => ({
+      subject,
+      average: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length),
+      count: scores.length,
+    }))
+    .sort((a, b) => a.average - b.average);
+
+  const revisions = (quizzesQuery.data ?? []).filter((q) => q.assessment_type === "revision");
+
   return (
     <>
-      <PageHeader title="Plan de révision" subtitle="Semaine du 14 décembre" />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel title="Cette semaine">
-          <ul className="divide-y">
-            {days.map((d) => (
-              <li key={d.jour} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <span className="flex size-11 items-center justify-center rounded-[9px] bg-muted text-sm font-semibold">
-                  {d.jour}
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-medium">{d.titre}</span>
-                  <span className="block text-sm text-muted-foreground">{d.detail}</span>
-                </span>
-                <StatusBadge tone={statusTone(d.statut)}>{d.statut}</StatusBadge>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        <Panel title="Pourquoi ce plan" className="h-fit">
-          <p className="text-muted-foreground">
-            Vos deux derniers quiz montrent des erreurs sur la comparaison et la division de
-            fractions. Le plan commence par ce que vous maîtrisez, puis avance vers ces deux points
-            avant le quiz blanc de jeudi.
-          </p>
-        </Panel>
-      </div>
+      <PageHeader
+        title="Plan de révision"
+        subtitle="Priorités calculées automatiquement à partir de vos tentatives notées."
+      />
+      {historyQuery.isLoading || quizzesQuery.isLoading ? (
+        <div className="flex items-center gap-2 py-12 text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          Analyse de vos résultats…
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Panel title="Matières à travailler en priorité">
+            {priorities.length === 0 ? (
+              <p className="text-muted-foreground">
+                Complétez votre premier quiz noté pour obtenir des recommandations personnalisées.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {priorities.map((p) => {
+                  const tone = scoreTone(p.average);
+                  return (
+                    <li
+                      key={p.subject}
+                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div>
+                        <p className="font-medium">{p.subject}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {p.count} tentative{p.count > 1 ? "s" : ""} notée{p.count > 1 ? "s" : ""}
+                        </p>
+                      </div>
+                      <StatusBadge tone={tone === "primary" ? "primary" : tone}>
+                        {p.average} %
+                      </StatusBadge>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+          <Panel title="Révisions ouvertes" className="h-fit">
+            {revisions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Aucune révision libre n’est encore publiée.
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {revisions.slice(0, 5).map((r) => (
+                  <li key={r.id} className="rounded-[9px] border p-3">
+                    <p className="font-medium">{r.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {r.subject} · {r.question_count} questions
+                    </p>
+                    <Button asChild size="sm" variant="outline" className="mt-2 w-full">
+                      <Link to="/eleve/consignes" search={{ quizId: r.id }}>
+                        Réviser
+                      </Link>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      )}
     </>
   );
 }

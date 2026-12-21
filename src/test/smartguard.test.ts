@@ -5,6 +5,7 @@ import {
   getSmartGuardEventCategory,
   getSmartGuardEventLabel,
   isDuplicateSmartGuardViolation,
+  isSmartGuardPenalizableEvent,
   type SmartGuardEventType,
   type SmartGuardQuizStage,
   type SmartGuardViolation,
@@ -52,6 +53,14 @@ describe("SmartGuard event classification", () => {
 
   it.each(behavioralEvents)("classifies %s as behavioral", (eventType) => {
     expect(getSmartGuardEventCategory(eventType)).toBe("behavioral");
+  });
+
+  it.each(preventiveEvents)("does not penalize preventive blocked action %s", (eventType) => {
+    expect(isSmartGuardPenalizableEvent(eventType)).toBe(false);
+  });
+
+  it.each(behavioralEvents)("penalizes behavioral violation %s", (eventType) => {
+    expect(isSmartGuardPenalizableEvent(eventType)).toBe(true);
   });
 
   it.each(eventLabels)("returns the label for %s", (eventType, label) => {

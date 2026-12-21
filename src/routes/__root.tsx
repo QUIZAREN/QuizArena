@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AuthProvider } from "@/lib/auth/auth-context";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -83,10 +84,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "QuizArena — Quiz en ligne pour les écoles" },
-      { name: "description", content: "QuizArena, la plateforme de quiz en ligne pour les enseignants et les élèves." },
+      {
+        name: "description",
+        content: "QuizArena, la plateforme de quiz en ligne pour les enseignants et les élèves.",
+      },
       { name: "author", content: "QuizArena" },
       { property: "og:title", content: "QuizArena — Quiz en ligne pour les écoles" },
-      { property: "og:description", content: "QuizArena, la plateforme de quiz en ligne pour les enseignants et les élèves." },
+      {
+        property: "og:description",
+        content: "QuizArena, la plateforme de quiz en ligne pour les enseignants et les élèves.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -129,9 +136,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster position="top-center" />
+      <AuthProvider>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <Toaster position="top-center" />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -46,6 +46,11 @@ export function getSmartGuardEventCategory(eventType: SmartGuardEventType): Smar
     : "behavioral";
 }
 
+/** Only behavioral violations (window_blur, tab_hidden, fullscreen_exit) trigger warnings/penalties. */
+export function isSmartGuardPenalizableEvent(eventType: SmartGuardEventType): boolean {
+  return getSmartGuardEventCategory(eventType) === "behavioral";
+}
+
 export function getSmartGuardEventLabel(eventType: SmartGuardEventType): string {
   return SMARTGUARD_EVENT_LABELS[eventType];
 }

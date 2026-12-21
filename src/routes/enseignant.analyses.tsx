@@ -1,63 +1,164 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { Loader2 } from "lucide-react";
 
-import { PageHeader, Panel, ProgressBar } from "@/components/qa/kit";
+import { PageHeader, Panel, ProgressBar, SelectField, StatCard } from "@/components/qa/kit";
+import { getQuizAnalytics } from "@/lib/api/analytics";
+import { listTeacherQuizzes } from "@/lib/api/quizzes";
+import { useAuth } from "@/lib/auth/auth-context";
+import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/enseignant/analyses")({
-  head: () => seo("Analyses de la classe", "Répartition des notes et questions les plus difficiles pour la classe."),
+  head: () =>
+    seo(
+      "Analyses de la classe",
+      "Répartition des notes sur 20 et questions les plus difficiles par quiz.",
+    ),
   component: Analyses,
 });
 
-const distribution = [
-  { label: "Moins de 50", count: 3 },
-  { label: "50 à 69", count: 6 },
-  { label: "70 à 89", count: 12 },
-  { label: "90 et plus", count: 5 },
-];
-const hardest = [
-  { texte: "Combien font 3/4 ÷ 1/2 ?", erreurs: 62 },
-  { texte: "Quelle fraction est la plus grande ?", erreurs: 54 },
-  { texte: "Combien font 5/6 − 1/3 ?", erreurs: 46 },
-  { texte: "Combien font 2/3 × 3/5 ?", erreurs: 38 },
-];
-const max = Math.max(...distribution.map((d) => d.count));
-
 function Analyses() {
+  const { profile } = useAuth();
+  const [selectedTitle, setSelectedTitle] = useState("");
+
+  const quizzesQuery = useQuery({
+    queryKey: ["teacher", "quizzes", profile?.id],
+    queryFn: () => listTeacherQuizzes(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const quizzes = quizzesQuery.data ?? [];
+  const selectedQuiz = quizzes.find((q) => q.title === selectedTitle) ?? quizzes[0] ?? null;
+
+  const analyticsQuery = useQuery({
+    queryKey: ["teacher", "analytics", selectedQuiz?.id],
+    queryFn: () => getQuizAnalytics(selectedQuiz!.id),
+    enabled: Boolean(selectedQuiz?.id),
+  });
+
+  const data = analyticsQuery.data;
+  const maxCount = Math.max(1, ...(data?.distribution.map((d) => d.count) ?? [1]));
+
   return (
     <>
-      <PageHeader title="Analyses de la classe" subtitle="Les fractions et les décimaux · 26 copies" />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Répartition des notes">
-          <div className="flex h-56 items-end gap-4" role="img" aria-label="Répartition des notes : 3 élèves sous 50, 6 entre 50 et 69, 12 entre 70 et 89, 5 à 90 et plus">
-            {distribution.map((d) => (
-              <div key={d.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                <span className="text-sm font-semibold">{d.count}</span>
-                <div className="w-full max-w-16 rounded-t-[9px] bg-primary" style={{ height: `${(d.count / max) * 78}%` }} />
+      <PageHeader
+        title="Analyses de la classe"
+        subtitle="Répartition des notes (équivalent /20 : 0–9, 10–11, 12–13, 14–15, 16–20)."
+      />
+      {quizzes.length === 0 ? (
+        <Panel>
+          <p className="text-muted-foreground">Créez un quiz pour afficher ses analyses.</p>
+        </Panel>
+      ) : (
+        <div className="space-y-5">
+          <div className="max-w-md">
+            <SelectField
+              id="quiz-analytics"
+              label="Quiz analysé"
+              value={selectedQuiz?.title ?? ""}
+              onValueChange={setSelectedTitle}
+              options={quizzes.map((q) => q.title)}
+            />
+          </div>
+
+          {analyticsQuery.isLoading ? (
+            <div className="flex items-center gap-2 py-12 text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" />
+              Calcul des statistiques…
+            </div>
+          ) : analyticsQuery.isError || !data ? (
+            <p
+              role="alert"
+              className="rounded-[9px] bg-danger-soft px-4 py-3 text-sm text-danger-text"
+            >
+              {toFrenchErrorMessage(analyticsQuery.error)}
+            </p>
+          ) : (
+            <>
+              <div className="grid gap-5 sm:grid-cols-3">
+                <StatCard
+                  label="Copies remises"
+                  value={String(data.submitted_count)}
+                  hint={`${data.expired_count} expirée${data.expired_count > 1 ? "s" : ""} · ${data.in_progress_count} en cours`}
+                />
+                <StatCard
+                  label="Moyenne"
+                  value={data.submitted_count > 0 ? `${data.average_score} %` : "—"}
+                  hint={
+                    data.submitted_count > 0
+                      ? `${Math.round((data.average_score / 5) * 10) / 10} / 20`
+                      : "Aucune copie notée"
+                  }
+                />
+                <StatCard
+                  label="Taux de réussite"
+                  value={data.submitted_count > 0 ? `${data.pass_rate} %` : "—"}
+                  hint="Selon le seuil du quiz"
+                />
               </div>
-            ))}
-          </div>
-          <div className="mt-2 flex gap-4 border-t pt-2">
-            {distribution.map((d) => (
-              <span key={d.label} className="min-w-0 flex-1 text-center text-sm text-muted-foreground">
-                {d.label}
-              </span>
-            ))}
-          </div>
-        </Panel>
-        <Panel title="Questions les plus difficiles">
-          <ul className="space-y-4">
-            {hardest.map((h) => (
-              <li key={h.texte}>
-                <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 font-medium">{h.texte}</span>
-                  <span className="shrink-0 text-sm text-muted-foreground">{h.erreurs} % d’erreurs</span>
-                </div>
-                <ProgressBar value={h.erreurs} tone="warning" label={`Taux d’erreurs : ${h.texte}`} />
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Panel title="Répartition des notes (/20)">
+                  <div
+                    className="flex h-56 items-end gap-3"
+                    role="img"
+                    aria-label={data.distribution.map((d) => `${d.label} : ${d.count}`).join(", ")}
+                  >
+                    {data.distribution.map((d) => (
+                      <div
+                        key={d.label}
+                        className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                      >
+                        <span className="text-sm font-semibold tabular-nums">{d.count}</span>
+                        <div
+                          className="w-full max-w-14 rounded-t-[9px] bg-primary"
+                          style={{ height: `${Math.max(4, (d.count / maxCount) * 78)}%` }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 flex gap-3 border-t pt-2">
+                    {data.distribution.map((d) => (
+                      <span
+                        key={d.label}
+                        className="min-w-0 flex-1 text-center text-sm text-muted-foreground"
+                      >
+                        {d.label}
+                      </span>
+                    ))}
+                  </div>
+                </Panel>
+
+                <Panel title="Questions les plus difficiles">
+                  {data.question_stats.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Aucune question associée.</p>
+                  ) : (
+                    <ul className="space-y-4">
+                      {data.question_stats.slice(0, 6).map((h) => (
+                        <li key={h.question_id}>
+                          <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                            <span className="min-w-0 font-medium">{h.prompt}</span>
+                            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                              {h.error_rate} % d’erreurs
+                            </span>
+                          </div>
+                          <ProgressBar
+                            value={h.error_rate}
+                            tone="warning"
+                            label={`Taux d’erreurs : ${h.prompt}`}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Panel>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }

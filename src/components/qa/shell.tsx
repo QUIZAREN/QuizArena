@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Link, useRouterState, type LinkProps } from "@tanstack/react-router";
-import type { LucideIcon } from "lucide-react";
+import { Link, useNavigate, useRouterState, type LinkProps } from "@tanstack/react-router";
+import { LogOut, type LucideIcon } from "lucide-react";
 
+import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
 import { Logo } from "./kit";
 
@@ -18,7 +19,14 @@ export function SpaceShell({
   children: ReactNode;
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname }).replace(/\/$/, "");
+  const navigate = useNavigate();
+  const { profile, signOut } = useAuth();
   const all = groups.flatMap((g) => g.items);
+
+  const handleSignOut = async () => {
+    await signOut();
+    void navigate({ to: "/" });
+  };
 
   return (
     <div className="min-h-screen md:flex">
@@ -60,13 +68,21 @@ export function SpaceShell({
             </div>
           ))}
         </nav>
-        <div className="border-t p-3">
-          <Link
-            to="/"
-            className="block rounded-[9px] px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        <div className="space-y-1 border-t p-3">
+          {profile ? (
+            <div className="px-2.5 pb-1">
+              <p className="truncate text-sm font-medium">{profile.full_name}</p>
+              <p className="truncate text-xs text-muted-foreground">{profile.email}</p>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            ← Retour
-          </Link>
+            <LogOut className="size-4 shrink-0" />
+            <span>Se déconnecter</span>
+          </button>
         </div>
       </aside>
 
@@ -76,9 +92,14 @@ export function SpaceShell({
             <Logo />
             <span className="truncate text-sm text-muted-foreground">· {module}</span>
           </div>
-          <Link to="/" className="shrink-0 text-sm font-medium text-muted-foreground">
-            ← Retour
-          </Link>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground"
+          >
+            <LogOut className="size-4" />
+            <span>Sortir</span>
+          </button>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-2" aria-label={`${module}, onglets`}>
           {all.map((item) => {

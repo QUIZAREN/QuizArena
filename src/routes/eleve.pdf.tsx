@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DropZone, PageHeader, Panel, StatusBadge } from "@/components/qa/kit";
+import { DropZone, PageHeader, Panel } from "@/components/qa/kit";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/eleve/pdf")({
-  head: () => seo("Réviser depuis un PDF", "Déposez un cours en PDF pour le transformer en questions de révision."),
+  head: () => seo("Réviser depuis un PDF", "Déposez un cours en PDF pour préparer vos révisions."),
   component: ReviserPdf,
 });
 
@@ -14,8 +15,11 @@ function ReviserPdf() {
   const [file, setFile] = useState<string | null>(null);
   return (
     <>
-      <PageHeader title="Réviser depuis un PDF" subtitle="Transformez un cours en questions d’entraînement." />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <PageHeader
+        title="Réviser depuis un PDF"
+        subtitle="Transformez un cours en questions d’entraînement."
+      />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <DropZone
           title="Déposez votre cours ici"
           hint="ou cliquez pour le choisir · PDF, 20 pages maximum"
@@ -23,22 +27,21 @@ function ReviserPdf() {
           fileName={file}
           onFile={setFile}
         />
-        <Panel title="Prêt à réviser" className="h-fit">
-          {file ? (
-            <>
-              <StatusBadge tone="success">12 questions prêtes</StatusBadge>
-              <p className="mt-3 font-medium break-all">{file}</p>
-              <p className="mt-1 text-sm text-muted-foreground">Environ 10 minutes de révision.</p>
-              <Button asChild className="mt-4 w-full">
-                <Link to="/eleve/plan">Ajouter à mon plan de révision</Link>
-              </Button>
-            </>
-          ) : (
-            <p className="text-muted-foreground">
-              Ajoutez un PDF pour préparer vos questions de révision. Vos fichiers restent visibles
-              uniquement par vous.
+        <Panel title="Service requis" className="h-fit">
+          <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <p>
+              La génération automatique de questions depuis un PDF nécessite un fournisseur IA côté
+              serveur (non configuré dans cet environnement). En attendant, retrouvez les révisions
+              publiées par vos enseignants.
             </p>
-          )}
+          </div>
+          {file ? (
+            <p className="mt-3 text-sm font-medium break-all">Fichier sélectionné : {file}</p>
+          ) : null}
+          <Button asChild variant="outline" className="mt-4 w-full">
+            <Link to="/eleve/quiz">Voir les révisions disponibles</Link>
+          </Button>
         </Panel>
       </div>
     </>

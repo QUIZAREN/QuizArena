@@ -1,0 +1,20 @@
+-- =============================================================================
+-- QuizArena — Optional Local Development Seed
+-- =============================================================================
+-- NOT loaded by production code. Run manually in a LOCAL/DEV Supabase database
+-- after creating users in Supabase Auth (Authentication → Users).
+--
+-- Example: promote an existing registered user to Admin (run in SQL Editor):
+--   UPDATE public.profiles
+--      SET role = 'admin',
+--          account_status = 'approved',
+--          approved_at = now()
+--    WHERE email = 'admin@ecole.fr';
+--
+-- Example: approve a pending teacher manually if desired:
+--   UPDATE public.profiles
+--      SET account_status = 'approved',
+--          approved_at = now()
+--    WHERE email = 'marie.dupont@college-voltaire.fr'
+--      AND role = 'teacher';
+-- =============================================================================
