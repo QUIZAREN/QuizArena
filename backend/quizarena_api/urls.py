@@ -8,6 +8,7 @@ from drf_spectacular.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/student/", include("student.urls")),
     path("api/", include("quizzes.urls")),
     # OpenAPI schema & automatic interactive documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "quizzes",
+    "student",
 ]
 
 MIDDLEWARE = [
@@ -119,3 +120,12 @@ SPECTACULAR_SETTINGS = {
 
 # Optional Gemini API key for enhanced PDF question generation (server-side only!)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+
+# Supabase configuration for the student API (anon/publishable key only — never service_role!)
+SUPABASE_URL = (
+    os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or ""
+).rstrip("/")
+SUPABASE_ANON_KEY = (
+    os.environ.get("SUPABASE_ANON_KEY") or os.environ.get("VITE_SUPABASE_ANON_KEY") or ""
+)
+SUPABASE_REQUEST_TIMEOUT = int(os.environ.get("SUPABASE_REQUEST_TIMEOUT", "10"))
