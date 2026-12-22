@@ -11,9 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ASSESSMENT_TYPE_LABELS } from "@/lib/domain/assessment";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import type { AssessmentType } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
+import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
 
 export function Logo({ className }: { className?: string }) {
@@ -113,28 +114,69 @@ const toneClass: Record<Tone, string> = {
 
 const statusTones: Record<string, Tone> = {
   Publié: "success",
+  Published: "success",
   Fait: "success",
+  Done: "success",
   Validée: "success",
+  Validated: "success",
   Remis: "success",
+  Submitted: "success",
+  submitted: "success",
   Terminé: "success",
+  Completed: "success",
+  completed: "success",
   Approuvé: "success",
+  Approved: "success",
+  approved: "success",
   Brouillon: "neutral",
+  Draft: "neutral",
+  draft: "neutral",
   "À venir": "neutral",
+  Upcoming: "neutral",
+  upcoming: "neutral",
   "Non commencé": "neutral",
+  "Not started": "neutral",
+  not_started: "neutral",
   Archivé: "faint",
+  Archived: "faint",
+  archived: "faint",
   Clôturé: "faint",
+  Closed: "faint",
+  closed: "faint",
   Bientôt: "warning",
+  Soon: "warning",
   "En attente": "warning",
+  Pending: "warning",
+  pending: "warning",
   "En cours": "primary",
+  "In progress": "primary",
+  in_progress: "primary",
+  Reprendre: "primary",
+  Resume: "primary",
   Ouvert: "primary",
+  Open: "primary",
+  open: "primary",
   Prochain: "primary",
+  Next: "primary",
   "Salle d’attente ouverte": "warning",
+  "Waiting room open": "warning",
+  waiting_room: "warning",
   "En direct": "danger",
+  "Live now": "danger",
+  live: "danger",
   Expiré: "danger",
+  Expired: "danger",
+  expired: "danger",
   "Invalide – Suspicion de fraude": "danger",
+  "Invalid – Suspected Fraud": "danger",
   "Pénalisé SmartGuard": "warning",
+  "SmartGuard Penalized": "warning",
   Refusé: "danger",
+  Rejected: "danger",
+  rejected: "danger",
   Suspendu: "danger",
+  Suspended: "danger",
+  suspended: "danger",
 };
 
 const assessmentTypeTones: Record<AssessmentType, Tone> = {
@@ -144,7 +186,8 @@ const assessmentTypeTones: Record<AssessmentType, Tone> = {
 };
 
 export function AssessmentTypeBadge({ type }: { type: AssessmentType }) {
-  return <StatusBadge tone={assessmentTypeTones[type]}>{ASSESSMENT_TYPE_LABELS[type]}</StatusBadge>;
+  const { formatAssessmentType } = useI18n();
+  return <StatusBadge tone={assessmentTypeTones[type]}>{formatAssessmentType(type)}</StatusBadge>;
 }
 
 export function statusTone(status: string): Tone {
@@ -442,20 +485,24 @@ export function SelectField({
 }
 
 export function AuthLayout({ label, children }: { label: string; children: ReactNode }) {
+  const { dict } = useI18n();
   return (
     <div className="flex min-h-screen flex-col items-center px-4 py-10">
-      <div className="flex w-full max-w-[420px] items-center justify-between">
-        <Link to="/" aria-label="QuizArena, retour à l’accueil">
+      <div className="flex w-full max-w-[420px] items-center justify-between gap-2">
+        <Link to="/" aria-label={`QuizArena — ${dict.common.backHome}`}>
           <Logo />
         </Link>
-        <ThemeToggle variant="icon" />
+        <div className="flex items-center gap-2">
+          <LanguageToggle variant="compact" />
+          <ThemeToggle variant="icon" />
+        </div>
       </div>
-      <main className="mt-8 w-full max-w-[420px] rounded-[14px] border bg-card p-6 sm:p-8">
+      <main className="mt-8 w-full max-w-[420px] rounded-[16px] border bg-card p-6 shadow-[0_8px_28px_-16px_rgba(32,51,84,0.14)] sm:p-8">
         <StatusBadge tone="primary">{label}</StatusBadge>
         {children}
       </main>
       <Link to="/" className="mt-6 text-sm text-muted-foreground hover:text-foreground">
-        ← Retour à l’accueil
+        ← {dict.common.backHome}
       </Link>
     </div>
   );

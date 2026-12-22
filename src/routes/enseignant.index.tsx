@@ -7,39 +7,41 @@ import { listTeacherClasses } from "@/lib/api/classes";
 import { listTeacherQuestions } from "@/lib/api/questions";
 import { listTeacherQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/enseignant/")({
-  head: () =>
-    seo("Accueil enseignant", "Vue d’ensemble de vos quiz, classes et banque de questions."),
+  head: () => seo("Teacher Dashboard", "Overview of your quizzes, classes, and question bank."),
   component: Accueil,
 });
 
-const shortcuts = [
-  {
-    to: "/enseignant/nouveau-quiz",
-    label: "Créer un nouveau quiz",
-    hint: "Révision, Devoir ou Test en 3 étapes",
-  },
-  {
-    to: "/enseignant/classes",
-    label: "Gérer mes classes et groupes",
-    hint: "Inscrire des élèves et cibler vos évaluations",
-  },
-  {
-    to: "/enseignant/importer",
-    label: "Importer des questions",
-    hint: "Depuis un fichier CSV ou JSON vérifié",
-  },
-  {
-    to: "/enseignant/resultats",
-    label: "Voir les résultats",
-    hint: "Copies remises, expirées et moyennes réelles",
-  },
-] as const;
-
 function Accueil() {
   const { profile } = useAuth();
+  const { dict, format } = useI18n();
+
+  const shortcuts = [
+    {
+      to: "/enseignant/nouveau-quiz",
+      label: dict.teacherDashboard.shortcutNewQuizTitle,
+      hint: dict.teacherDashboard.shortcutNewQuizHint,
+    },
+    {
+      to: "/enseignant/classes",
+      label: dict.teacherDashboard.shortcutClassesTitle,
+      hint: dict.teacherDashboard.shortcutClassesHint,
+    },
+    {
+      to: "/enseignant/importer",
+      label: dict.teacherDashboard.shortcutImportTitle,
+      hint: dict.teacherDashboard.shortcutImportHint,
+    },
+    {
+      to: "/enseignant/resultats",
+      label: dict.teacherDashboard.shortcutResultsTitle,
+      hint: dict.teacherDashboard.shortcutResultsHint,
+    },
+  ] as const;
+
   const quizzesQuery = useQuery({
     queryKey: ["teacher", "quizzes", profile?.id],
     queryFn: () => listTeacherQuizzes(profile!.id),
@@ -61,41 +63,47 @@ function Accueil() {
   const draftCount = quizzes.filter((q) => q.status === "draft").length;
   const questionCount = (questionsQuery.data ?? []).length;
   const classCount = (classesQuery.data ?? []).length;
-  const firstName = (profile?.full_name ?? "Enseignant").split(" ")[0];
+  const firstName = (profile?.full_name ?? dict.roles.teacherSpace).split(" ")[0] ?? "";
 
   return (
     <>
-      <PageHeader title={`Bonjour, ${firstName}`} subtitle="Voici où en sont vos quiz." />
+      <PageHeader
+        title={format(dict.teacherDashboard.hello, { name: firstName })}
+        subtitle={dict.teacherDashboard.subtitle}
+      />
       <div className="grid gap-5 sm:grid-cols-3">
         <StatCard
-          label="Quiz"
+          label={dict.teacherDashboard.quizzesLabel}
           value={String(quizzes.length)}
-          hint={`${publishedCount} publié${publishedCount > 1 ? "s" : ""} · ${draftCount} brouillon${draftCount > 1 ? "s" : ""}`}
+          hint={format(dict.teacherDashboard.quizzesHint, {
+            published: publishedCount,
+            drafts: draftCount,
+          })}
         />
         <StatCard
-          label="Questions dans la banque"
+          label={dict.teacherDashboard.questionsLabel}
           value={String(questionCount)}
-          hint="Réutilisables dans vos quiz"
+          hint={dict.teacherDashboard.questionsHint}
         />
         <StatCard
-          label="Classes et groupes"
+          label={dict.teacherDashboard.classesLabel}
           value={String(classCount)}
-          hint="Groupes de destinataires"
+          hint={dict.teacherDashboard.classesHint}
         />
       </div>
-      <Panel title="Raccourcis" className="mt-5">
+      <Panel title={dict.teacherDashboard.shortcutsTitle} className="mt-5">
         <ul className="grid gap-3 sm:grid-cols-2">
           {shortcuts.map((s) => (
             <li key={s.to}>
               <Link
                 to={s.to}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[9px] border px-4 py-3 transition-colors hover:border-primary hover:bg-primary-soft/40"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[12px] border bg-surface-tint-2/40 px-4 py-3 transition-colors hover:border-primary/45 hover:bg-primary-soft/50"
               >
                 <span className="min-w-0">
                   <span className="block font-medium">{s.label}</span>
                   <span className="block text-sm text-muted-foreground">{s.hint}</span>
                 </span>
-                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                <ArrowRight className="size-4 shrink-0 text-primary-text" strokeWidth={1.75} />
               </Link>
             </li>
           ))}

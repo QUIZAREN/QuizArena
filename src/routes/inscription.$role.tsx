@@ -9,14 +9,14 @@ import { signUpWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { SupabaseConfigNotice } from "@/lib/auth/route-guard";
 import { GRADE_LEVELS, SUBJECTS } from "@/lib/domain/assessment";
-import { toFrenchErrorMessage } from "@/lib/domain/errors";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/inscription/$role")({
   beforeLoad: ({ params }) => {
     if (params.role !== "enseignant" && params.role !== "eleve") throw notFound();
   },
-  head: () => seo("Créer un compte", "Créez votre compte enseignant ou élève sur QuizArena."),
+  head: () => seo("Create account", "Create your teacher or student account on QuizArena."),
   component: Inscription,
 });
 
@@ -24,6 +24,7 @@ function Inscription() {
   const { role } = Route.useParams();
   const navigate = useNavigate();
   const { configured, refreshProfile } = useAuth();
+  const { dict, format, formatError } = useI18n();
   const teacher = role === "enseignant";
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,11 +41,11 @@ function Inscription() {
     e.preventDefault();
     setError(null);
     if (password !== confirm) {
-      setError("Les deux mots de passe ne sont pas identiques.");
+      setError(dict.auth.passwordMismatch);
       return;
     }
     if (!choice) {
-      setError(teacher ? "Choisissez votre matière." : "Choisissez votre classe.");
+      setError(teacher ? dict.auth.chooseSubject : dict.auth.chooseGrade);
       return;
     }
 
@@ -60,20 +61,20 @@ function Inscription() {
 
       if (!data.session) {
         setConfirmationSent(true);
-        toast.success("Compte créé. Vérifiez votre messagerie pour confirmer votre adresse.");
+        toast.success(dict.auth.accountCreatedConfirm);
         return;
       }
 
       await refreshProfile();
       if (teacher) {
-        toast.success("Compte créé. Un administrateur doit valider votre accès.");
+        toast.success(dict.auth.accountCreatedPending);
         void navigate({ to: "/en-attente" });
       } else {
-        toast.success("Bienvenue sur QuizArena !");
+        toast.success(dict.auth.welcomeToast);
         void navigate({ to: "/eleve" });
       }
     } catch (err) {
-      setError(toFrenchErrorMessage(err));
+      setError(formatError(err));
     } finally {
       setSubmitting(false);
     }
@@ -81,19 +82,17 @@ function Inscription() {
 
   if (confirmationSent) {
     return (
-      <AuthLayout label={teacher ? "Espace enseignant" : "Espace élève"}>
+      <AuthLayout label={teacher ? dict.roles.teacherSpace : dict.roles.studentSpace}>
         <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">
-          Vérifiez vos e-mails
+          {dict.auth.checkEmailTitle}
         </h1>
         <p className="mt-2 text-muted-foreground">
-          Un lien de confirmation a été envoyé à <strong>{email}</strong>.
-          {teacher
-            ? " Une fois votre adresse confirmée, votre compte enseignant restera en attente jusqu’à validation par un administrateur."
-            : " Une fois confirmé, vous pourrez accéder à vos quiz."}
+          {format(dict.auth.checkEmailBody, { email })}
+          {teacher ? dict.auth.checkEmailTeacherNote : dict.auth.checkEmailStudentNote}
         </p>
         <Button asChild className="mt-6 w-full">
           <Link to="/connexion/$role" params={{ role }}>
-            Aller à la connexion
+            {dict.auth.goToSignIn}
           </Link>
         </Button>
       </AuthLayout>
@@ -101,55 +100,55 @@ function Inscription() {
   }
 
   return (
-    <AuthLayout label={teacher ? "Espace enseignant" : "Espace élève"}>
-      <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">Créer un compte</h1>
+    <AuthLayout label={teacher ? dict.roles.teacherSpace : dict.roles.studentSpace}>
+      <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">
+        {dict.auth.signUpTitle}
+      </h1>
       <p className="mt-1 text-muted-foreground">
-        {teacher
-          ? "Les comptes enseignants sont validés par un administrateur avant activation."
-          : "Quelques informations et vous êtes prêt."}
+        {teacher ? dict.auth.signUpTeacherSubtitle : dict.auth.signUpStudentSubtitle}
       </p>
       <form className="mt-6 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         <TextField
           id="name"
-          label="Nom complet"
+          label={dict.auth.fullNameLabel}
           required
           autoComplete="name"
-          placeholder={teacher ? "Marie Dupont" : "Chloé Lambert"}
+          placeholder={teacher ? "Marie Dupont" : "Sarah Martin"}
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
         />
         <TextField
           id="email"
-          label="Adresse e-mail"
+          label={dict.auth.emailLabel}
           type="email"
           required
           autoComplete="email"
-          placeholder="prenom.nom@etablissement.fr"
+          placeholder={dict.auth.emailPlaceholder}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         {teacher ? (
           <SelectField
             id="subject"
-            label="Matière enseignée"
+            label={dict.auth.subjectLabel}
             value={choice}
             onValueChange={setChoice}
             options={SUBJECTS}
-            placeholder="Choisir une matière"
+            placeholder={dict.auth.subjectPlaceholder}
           />
         ) : (
           <SelectField
             id="level"
-            label="Classe / niveau"
+            label={dict.auth.gradeLabel}
             value={choice}
             onValueChange={setChoice}
             options={GRADE_LEVELS}
-            placeholder="Choisir une classe"
+            placeholder={dict.auth.gradePlaceholder}
           />
         )}
         <TextField
           id="password"
-          label="Mot de passe"
+          label={dict.auth.passwordLabel}
           type="password"
           required
           minLength={8}
@@ -159,7 +158,7 @@ function Inscription() {
         />
         <TextField
           id="confirm"
-          label="Confirmer le mot de passe"
+          label={dict.auth.confirmPasswordLabel}
           type="password"
           required
           autoComplete="new-password"
@@ -169,24 +168,24 @@ function Inscription() {
         {error ? (
           <p
             role="alert"
-            className="rounded-[9px] bg-danger-soft px-3 py-2 text-sm text-danger-text"
+            className="rounded-[10px] bg-danger-soft px-3 py-2 text-sm text-danger-text"
           >
             {error}
           </p>
         ) : null}
         <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? <Loader2 className="animate-spin" /> : null}
-          Créer mon compte
+          {dict.auth.createMyAccount}
         </Button>
       </form>
       <p className="mt-5 text-center text-sm text-muted-foreground">
-        Déjà inscrit ?{" "}
+        {dict.auth.alreadyRegistered}{" "}
         <Link
           to="/connexion/$role"
           params={{ role }}
           className="font-medium text-primary-text hover:underline"
         >
-          Se connecter
+          {dict.landing.signIn}
         </Link>
       </p>
     </AuthLayout>

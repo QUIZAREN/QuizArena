@@ -3,20 +3,22 @@ import { ShieldCheck } from "lucide-react";
 
 import { SpaceShell, type NavGroup } from "@/components/qa/shell";
 import { RequireRole } from "@/lib/auth/route-guard";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 export const Route = createFileRoute("/admin")({ component: AdminLayout });
 
-const groups: NavGroup[] = [
-  {
-    title: "Administration",
-    items: [{ to: "/admin/enseignants", label: "Comptes enseignants", icon: ShieldCheck }],
-  },
-];
-
 function AdminLayout() {
+  const { dict } = useI18n();
+  const groups: NavGroup[] = [
+    {
+      title: dict.nav.admin.group,
+      items: [{ to: "/admin/enseignants", label: dict.nav.admin.teachers, icon: ShieldCheck }],
+    },
+  ];
+
   return (
     <RequireRole allowedRoles={["admin"]} loginRole="admin">
-      <SpaceShell module="Administration" groups={groups}>
+      <SpaceShell module={dict.roles.adminSpace} groups={groups}>
         <Outlet />
       </SpaceShell>
     </RequireRole>

@@ -8,7 +8,7 @@ import { AuthLayout, TextField } from "@/components/qa/kit";
 import { getCurrentProfile, requestPasswordReset, signInWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { SupabaseConfigNotice } from "@/lib/auth/route-guard";
-import { toFrenchErrorMessage } from "@/lib/domain/errors";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/connexion/$role")({
@@ -17,8 +17,7 @@ export const Route = createFileRoute("/connexion/$role")({
       throw notFound();
     }
   },
-  head: () =>
-    seo("Connexion", "Connectez-vous à votre espace enseignant, élève ou administrateur."),
+  head: () => seo("Sign in", "Sign in to your teacher, student, or administrator portal."),
   component: Connexion,
 });
 
@@ -26,6 +25,7 @@ function Connexion() {
   const { role } = Route.useParams();
   const navigate = useNavigate();
   const { configured, refreshProfile } = useAuth();
+  const { dict, formatError } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -35,17 +35,17 @@ function Connexion() {
 
   const label =
     role === "admin"
-      ? "Administration"
+      ? dict.roles.adminSpace
       : role === "enseignant"
-        ? "Espace enseignant"
-        : "Espace élève";
+        ? dict.roles.teacherSpace
+        : dict.roles.studentSpace;
 
   const subtitle =
     role === "admin"
-      ? "Validez les comptes enseignants de l’établissement."
+      ? dict.auth.signInAdminSubtitle
       : role === "enseignant"
-        ? "Retrouvez vos quiz et vos classes."
-        : "Retrouvez vos quiz et vos révisions.";
+        ? dict.auth.signInTeacherSubtitle
+        : dict.auth.signInStudentSubtitle;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,13 +54,13 @@ function Connexion() {
     try {
       const authData = await signInWithEmail(email, password);
       const userId = authData.user?.id;
-      if (!userId) throw new Error("Session utilisateur introuvable.");
+      if (!userId) throw new Error(dict.auth.sessionMissing);
 
       const profile = await getCurrentProfile(userId);
       await refreshProfile();
 
       if (!profile) {
-        setError("Profil introuvable. Contactez un administrateur.");
+        setError(dict.auth.profileMissing);
         return;
       }
 
@@ -78,7 +78,7 @@ function Connexion() {
       }
       void navigate({ to: "/eleve" });
     } catch (err) {
-      setError(toFrenchErrorMessage(err));
+      setError(formatError(err));
     } finally {
       setSubmitting(false);
     }
@@ -86,35 +86,37 @@ function Connexion() {
 
   const handleReset = async () => {
     if (!email.trim()) {
-      toast.error("Renseignez d’abord votre adresse e-mail.");
+      toast.error(dict.auth.enterEmailFirst);
       return;
     }
     try {
       await requestPasswordReset(email);
-      toast.success("Un e-mail de réinitialisation a été envoyé si le compte existe.");
+      toast.success(dict.auth.resetSent);
     } catch (err) {
-      toast.error(toFrenchErrorMessage(err));
+      toast.error(formatError(err));
     }
   };
 
   return (
     <AuthLayout label={label}>
-      <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">Connexion</h1>
+      <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">
+        {dict.auth.signInTitle}
+      </h1>
       <p className="mt-1 text-muted-foreground">{subtitle}</p>
       <form className="mt-6 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         <TextField
           id="email"
-          label="Adresse e-mail"
+          label={dict.auth.emailLabel}
           type="email"
           required
           autoComplete="email"
-          placeholder="prenom.nom@etablissement.fr"
+          placeholder={dict.auth.emailPlaceholder}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         <TextField
           id="password"
-          label="Mot de passe"
+          label={dict.auth.passwordLabel}
           type="password"
           required
           autoComplete="current-password"
@@ -127,31 +129,31 @@ function Connexion() {
             className="cursor-pointer text-sm font-medium text-primary-text hover:underline"
             onClick={() => void handleReset()}
           >
-            Mot de passe oublié ?
+            {dict.auth.forgotPassword}
           </button>
         </div>
         {error ? (
           <p
             role="alert"
-            className="rounded-[9px] bg-danger-soft px-3 py-2 text-sm text-danger-text"
+            className="rounded-[10px] bg-danger-soft px-3 py-2 text-sm text-danger-text"
           >
             {error}
           </p>
         ) : null}
         <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? <Loader2 className="animate-spin" /> : null}
-          Se connecter
+          {dict.landing.signIn}
         </Button>
       </form>
       {role !== "admin" ? (
         <p className="mt-5 text-center text-sm text-muted-foreground">
-          Pas encore de compte ?{" "}
+          {dict.auth.noAccount}{" "}
           <Link
             to="/inscription/$role"
             params={{ role }}
             className="font-medium text-primary-text hover:underline"
           >
-            Créer un compte
+            {dict.landing.createAccount}
           </Link>
         </p>
       ) : null}

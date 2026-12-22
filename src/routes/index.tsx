@@ -1,102 +1,115 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BarChart3, BookOpen, GraduationCap, PencilLine, Timer } from "lucide-react";
+import { BarChart3, BookOpen, Clock, FilePenLine, GraduationCap } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/qa/kit";
+import { LanguageToggle } from "@/components/qa/language-toggle";
 import { ThemeToggle } from "@/components/qa/theme-toggle";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
   head: () =>
     seo(
-      "Quiz en ligne pour les écoles",
-      "Créez, publiez et analysez vos quiz en classe. Les élèves passent les quiz, révisent et suivent leurs progrès.",
+      "QuizArena — Online quizzes for schools",
+      "Create, publish, and analyze classroom quizzes. Students practice, take tests, and track progress.",
     ),
   component: Index,
 });
 
-const roles = [
-  {
-    role: "enseignant",
-    icon: GraduationCap,
-    title: "Je suis enseignant",
-    text: "Créez vos quiz, publiez-les pour vos classes et analysez les résultats en un coup d’œil.",
-  },
-  {
-    role: "eleve",
-    icon: BookOpen,
-    title: "Je suis élève",
-    text: "Passez vos quiz, révisez à votre rythme et suivez vos progrès semaine après semaine.",
-  },
-] as const;
-
-const features = [
-  {
-    icon: PencilLine,
-    title: "Création de quiz",
-    text: "Rédigez vos questions, importez-les ou piochez dans la banque de questions.",
-  },
-  {
-    icon: Timer,
-    title: "Passage de quiz avec minuteur",
-    text: "Un écran calme, un compte à rebours clair et une carte des questions.",
-  },
-  {
-    icon: BarChart3,
-    title: "Résultats et analyses",
-    text: "Moyennes, questions difficiles et élèves à accompagner, sans tableur.",
-  },
-];
-
 function Index() {
+  const { dict } = useI18n();
+
+  const roles = [
+    {
+      role: "enseignant",
+      icon: GraduationCap,
+      title: dict.landing.teacherCardTitle,
+      text: dict.landing.teacherCardText,
+    },
+    {
+      role: "eleve",
+      icon: BookOpen,
+      title: dict.landing.studentCardTitle,
+      text: dict.landing.studentCardText,
+    },
+  ] as const;
+
+  const features = [
+    {
+      icon: FilePenLine,
+      title: dict.landing.feature1Title,
+      text: dict.landing.feature1Text,
+    },
+    {
+      icon: Clock,
+      title: dict.landing.feature2Title,
+      text: dict.landing.feature2Text,
+    },
+    {
+      icon: BarChart3,
+      title: dict.landing.feature3Title,
+      text: dict.landing.feature3Text,
+    },
+  ];
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between gap-3 px-4 md:px-10">
+      <header className="border-b bg-sidebar">
+        <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-3 px-4 md:px-10">
           <Logo />
           <div className="flex items-center gap-2">
+            <LanguageToggle variant="compact" />
             <ThemeToggle variant="icon" />
             <Button asChild variant="outline" className="hidden sm:inline-flex">
               <Link to="/" hash="roles">
-                Se connecter
+                {dict.landing.signIn}
               </Link>
             </Button>
             <Button asChild>
               <Link to="/" hash="roles">
-                Créer un compte
+                {dict.landing.createAccount}
               </Link>
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 md:px-10">
+      <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 md:px-10">
         <section className="py-12 text-center md:py-20">
           <h1 className="mx-auto max-w-3xl text-[34px] leading-[1.1] font-bold tracking-tight text-balance md:text-[52px]">
-            Des quiz clairs, pour toute la classe
+            {dict.landing.heroTitle}
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-[17px] text-muted-foreground">
-            QuizArena aide les enseignants à créer et analyser leurs quiz, et les élèves à réviser
-            sereinement.
+            {dict.landing.heroSubtitle}
           </p>
 
           <div id="roles" className="mt-10 grid scroll-mt-6 gap-5 text-left md:grid-cols-2">
-            {roles.map((r) => (
-              <div key={r.role} className="rounded-[14px] border bg-card p-6 md:p-8">
-                <span className="flex size-12 items-center justify-center rounded-[12px] bg-primary-soft text-primary-text">
-                  <r.icon className="size-6" />
+            {roles.map((r, i) => (
+              <div
+                key={r.role}
+                className="rounded-[18px] border bg-card p-6 shadow-[0_6px_24px_-14px_rgba(32,51,84,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 md:p-8"
+              >
+                <span
+                  className={
+                    i === 0
+                      ? "flex size-12 items-center justify-center rounded-[12px] bg-surface-tint-1 text-primary-text"
+                      : "flex size-12 items-center justify-center rounded-[12px] bg-surface-tint-3 text-primary-text"
+                  }
+                >
+                  <r.icon className="size-6" strokeWidth={1.75} />
                 </span>
                 <h2 className="mt-5 text-xl font-bold tracking-tight">{r.title}</h2>
                 <p className="mt-2 text-muted-foreground">{r.text}</p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   <Button asChild>
                     <Link to="/connexion/$role" params={{ role: r.role }}>
-                      Se connecter
+                      {dict.landing.signIn}
                     </Link>
                   </Button>
                   <Button asChild variant="outline">
                     <Link to="/inscription/$role" params={{ role: r.role }}>
-                      S’inscrire
+                      {dict.landing.signUp}
                     </Link>
                   </Button>
                 </div>
@@ -105,10 +118,15 @@ function Index() {
           </div>
         </section>
 
-        <section className="grid gap-5 pb-16 md:grid-cols-3" aria-label="Fonctionnalités">
+        <section className="grid gap-5 pb-16 md:grid-cols-3" aria-label="Features">
           {features.map((f) => (
-            <div key={f.title} className="rounded-[14px] border bg-card p-6">
-              <f.icon className="size-5 text-primary-text" />
+            <div
+              key={f.title}
+              className="rounded-[16px] border bg-card p-6 shadow-[0_4px_16px_-10px_rgba(32,51,84,0.1)]"
+            >
+              <span className="flex size-10 items-center justify-center rounded-[10px] bg-surface-tint-2 text-primary-text">
+                <f.icon className="size-5" strokeWidth={1.75} />
+              </span>
               <h3 className="mt-4 font-semibold">{f.title}</h3>
               <p className="mt-1.5 text-muted-foreground">{f.text}</p>
             </div>
@@ -116,17 +134,17 @@ function Index() {
         </section>
       </main>
 
-      <footer className="border-t bg-card">
-        <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-muted-foreground md:px-10">
-          <span>© 2026 QuizArena</span>
+      <footer className="border-t bg-sidebar">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-muted-foreground md:px-10">
+          <span>{dict.landing.footerRights}</span>
           <div className="flex items-center gap-4">
-            <span>La plateforme de quiz pour les écoles</span>
+            <span>{dict.landing.tagline}</span>
             <Link
               to="/connexion/$role"
               params={{ role: "admin" }}
               className="hover:text-foreground hover:underline"
             >
-              Administration
+              {dict.landing.adminLink}
             </Link>
           </div>
         </div>

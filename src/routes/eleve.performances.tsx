@@ -10,7 +10,6 @@ import {
   PageHeader,
   Panel,
   ProgressBar,
-  scoreTone,
   StatusBadge,
   statusTone,
   tdCls,
@@ -18,23 +17,27 @@ import {
 } from "@/components/qa/kit";
 import { getLeaderboard, listStudentHistory } from "@/lib/api/analytics";
 import { useAuth } from "@/lib/auth/auth-context";
-import {
-  ATTEMPT_STATUS_LABELS,
-  computeLevelProgress,
-  formatDateTimeFr,
-  formatDurationSeconds,
-} from "@/lib/domain/assessment";
-import { toFrenchErrorMessage } from "@/lib/domain/errors";
+import { computeLevelProgress } from "@/lib/domain/assessment";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/eleve/performances")({
-  head: () =>
-    seo("Mes performances", "Votre historique, votre progression en niveaux et votre classement."),
+  head: () => seo("My Performance", "Your quiz history, level progression, and class leaderboard."),
   component: Performances,
 });
 
 function Performances() {
   const { profile } = useAuth();
+  const {
+    dict,
+    dateLocale,
+    format,
+    formatDateTime,
+    formatDuration,
+    formatAttemptStatus,
+    formatError,
+  } = useI18n();
+
   const historyQuery = useQuery({
     queryKey: ["student", "history", profile?.id],
     queryFn: () => listStudentHistory(profile!.id),
@@ -57,53 +60,59 @@ function Performances() {
   return (
     <>
       <PageHeader
-        title="Mes performances"
-        subtitle={`Moyenne de ${average} % sur ${graded.length} tentative${graded.length > 1 ? "s" : ""} notée${graded.length > 1 ? "s" : ""}`}
+        title={dict.performances.title}
+        subtitle={format(dict.performances.subtitle, { avg: average, count: graded.length })}
       />
       <Panel className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm text-muted-foreground">Progression globale (100 pts / niveau)</p>
+            <p className="text-sm text-muted-foreground">{dict.performances.globalProgress}</p>
             <p className="mt-1 text-xl font-bold tracking-tight">
-              {(profile?.total_earned_points ?? 0).toLocaleString("fr-FR")} points gagnés
+              {format(dict.performances.pointsEarned, {
+                points: (profile?.total_earned_points ?? 0).toLocaleString(dateLocale),
+              })}
             </p>
           </div>
-          <StatusBadge tone="primary">Niveau {levelInfo.level}</StatusBadge>
+          <StatusBadge tone="primary">
+            {dict.common.level} {levelInfo.level}
+          </StatusBadge>
         </div>
         <div className="mt-3">
-          <ProgressBar
-            value={levelInfo.progressPercent}
-            label="Progression vers le niveau suivant"
-          />
+          <ProgressBar value={levelInfo.progressPercent} label={dict.performances.progressAria} />
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          Encore {levelInfo.pointsToNextLevel} point{levelInfo.pointsToNextLevel > 1 ? "s" : ""}{" "}
-          pour atteindre le niveau {levelInfo.level + 1}.
+          {format(dict.performances.remaining, {
+            points: levelInfo.pointsToNextLevel,
+            nextLevel: levelInfo.level + 1,
+          })}
         </p>
       </Panel>
 
-      <h2 className="mb-3 text-base font-semibold">Mon historique</h2>
+      <h2 className="mb-3 text-base font-semibold">{dict.performances.historyTitle}</h2>
       {historyQuery.isLoading ? (
         <div className="flex items-center gap-2 py-8 text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          Chargement de l’historique…
+          {dict.performances.loadingHistory}
         </div>
       ) : historyQuery.isError ? (
-        <p role="alert" className="rounded-[9px] bg-danger-soft px-4 py-3 text-sm text-danger-text">
-          {toFrenchErrorMessage(historyQuery.error)}
+        <p
+          role="alert"
+          className="rounded-[10px] bg-danger-soft px-4 py-3 text-sm text-danger-text"
+        >
+          {formatError(historyQuery.error)}
         </p>
       ) : (
         <DataTable minWidth={720}>
           <thead>
             <tr>
-              <th className={thCls}>Quiz</th>
-              <th className={thCls}>Type</th>
-              <th className={thCls}>Statut</th>
-              <th className={thCls}>Score</th>
-              <th className={thCls}>Durée</th>
-              <th className={thCls}>Date</th>
+              <th className={thCls}>{dict.performances.colQuiz}</th>
+              <th className={thCls}>{dict.performances.colType}</th>
+              <th className={thCls}>{dict.performances.colStatus}</th>
+              <th className={thCls}>{dict.performances.colScore}</th>
+              <th className={thCls}>{dict.performances.colDuration}</th>
+              <th className={thCls}>{dict.performances.colDate}</th>
               <th className={thCls}>
-                <span className="sr-only">Correction</span>
+                <span className="sr-only">{dict.performances.colCorrection}</span>
               </th>
             </tr>
           </thead>
@@ -116,8 +125,8 @@ function Performances() {
                 </td>
                 <td className={tdCls}>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusBadge tone={statusTone(ATTEMPT_STATUS_LABELS[h.status])}>
-                      {ATTEMPT_STATUS_LABELS[h.status]}
+                    <StatusBadge tone={statusTone(h.status)}>
+                      {formatAttemptStatus(h.status)}
                     </StatusBadge>
                     <AttemptSmartGuardSummaryBadge
                       hasFraudSuspicion={h.has_fraud_suspicion}
@@ -134,20 +143,22 @@ function Performances() {
                       <div className="w-24">
                         <ProgressBar
                           value={h.score_percent}
-                          tone={scoreTone(h.score_percent)}
-                          label={`Score : ${h.quiz_title}`}
+                          tone="primary"
+                          label={`${dict.performances.colScore}: ${h.quiz_title}`}
                         />
                       </div>
                     </div>
                   ) : (
-                    <span className="text-sm text-muted-foreground">Non notée</span>
+                    <span className="text-sm text-muted-foreground">
+                      {dict.performances.notGraded}
+                    </span>
                   )}
                 </td>
                 <td className={`${tdCls} text-sm text-muted-foreground tabular-nums`}>
-                  {formatDurationSeconds(h.duration_elapsed_seconds)}
+                  {formatDuration(h.duration_elapsed_seconds)}
                 </td>
                 <td className={`${tdCls} text-sm text-muted-foreground`}>
-                  {formatDateTimeFr(h.submitted_at ?? h.expired_at)}
+                  {formatDateTime(h.submitted_at ?? h.expired_at)}
                 </td>
                 <td className={`${tdCls} text-right`}>
                   {h.status === "submitted" && h.show_correction ? (
@@ -156,7 +167,7 @@ function Performances() {
                       search={{ quizId: h.quiz_id, attemptId: h.attempt_id }}
                       className="text-sm font-medium text-primary-text hover:underline"
                     >
-                      Correction
+                      {dict.performances.correctionLink}
                     </Link>
                   ) : null}
                 </td>
@@ -165,7 +176,7 @@ function Performances() {
             {history.length === 0 ? (
               <tr>
                 <td colSpan={7} className={`${tdCls} py-10 text-center text-muted-foreground`}>
-                  Vous n’avez encore terminé aucun quiz.
+                  {dict.performances.emptyHistory}
                 </td>
               </tr>
             ) : null}
@@ -173,12 +184,19 @@ function Performances() {
         </DataTable>
       )}
 
-      <h2 className="mt-8 mb-3 text-base font-semibold">Classement de mes classes</h2>
+      <h2 className="mt-8 mb-3 text-base font-semibold">{dict.performances.leaderboardTitle}</h2>
       {leaderboardQuery.isLoading ? (
         <div className="flex items-center gap-2 py-8 text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          Chargement du classement…
+          {dict.performances.loadingLeaderboard}
         </div>
+      ) : leaderboardQuery.isError ? (
+        <p
+          role="alert"
+          className="rounded-[10px] bg-danger-soft px-4 py-3 text-sm text-danger-text"
+        >
+          {formatError(leaderboardQuery.error)}
+        </p>
       ) : (
         <Leaderboard rows={leaderboardQuery.data ?? []} />
       )}

@@ -1,23 +1,25 @@
 import type { LeaderboardRow } from "@/lib/api/analytics";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { cn } from "@/lib/utils";
 import { DataTable, StatusBadge, tdCls, thCls } from "./kit";
 
 export function Leaderboard({
   rows,
-  emptyMessage = "Aucun résultat classé pour le moment.",
+  emptyMessage,
 }: {
   rows: readonly LeaderboardRow[];
   emptyMessage?: string;
 }) {
+  const { dict, dateLocale } = useI18n();
   return (
     <DataTable minWidth={560}>
       <thead>
         <tr>
-          <th className={thCls}>Rang</th>
-          <th className={thCls}>Élève</th>
-          <th className={thCls}>Niveau</th>
-          <th className={thCls}>Points</th>
-          <th className={thCls}>Moyenne</th>
+          <th className={thCls}>{dict.performances.colRank}</th>
+          <th className={thCls}>{dict.performances.colStudent}</th>
+          <th className={thCls}>{dict.performances.colLevel}</th>
+          <th className={thCls}>{dict.performances.colPoints}</th>
+          <th className={thCls}>{dict.performances.colAverage}</th>
         </tr>
       </thead>
       <tbody>
@@ -27,15 +29,17 @@ export function Leaderboard({
             <td className={`${tdCls} font-medium`}>
               {c.is_current_user ? (
                 <span className="inline-flex items-center gap-2">
-                  Vous <StatusBadge tone="primary">{c.full_name}</StatusBadge>
+                  {dict.performances.you} <StatusBadge tone="primary">{c.full_name}</StatusBadge>
                 </span>
               ) : (
                 c.full_name
               )}
             </td>
-            <td className={`${tdCls} tabular-nums`}>Niveau {c.level}</td>
             <td className={`${tdCls} tabular-nums`}>
-              {c.total_earned_points.toLocaleString("fr-FR")}
+              {dict.common.level} {c.level}
+            </td>
+            <td className={`${tdCls} tabular-nums`}>
+              {c.total_earned_points.toLocaleString(dateLocale)}
             </td>
             <td className={`${tdCls} tabular-nums`}>{c.average_score} %</td>
           </tr>
@@ -43,7 +47,7 @@ export function Leaderboard({
         {rows.length === 0 ? (
           <tr>
             <td colSpan={5} className={`${tdCls} py-10 text-center text-muted-foreground`}>
-              {emptyMessage}
+              {emptyMessage ?? dict.performances.emptyLeaderboard}
             </td>
           </tr>
         ) : null}

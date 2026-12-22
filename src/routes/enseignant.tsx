@@ -3,17 +3,17 @@ import {
   Activity,
   Award,
   BarChart3,
+  BookOpen,
   CalendarClock,
+  ClipboardCheck,
   Download,
+  FilePenLine,
   FileText,
   GraduationCap,
   Home,
   Library,
-  ListChecks,
-  PencilLine,
   PieChart,
   PlusCircle,
-  Sparkles,
   Trophy,
   Upload,
   User,
@@ -22,44 +22,54 @@ import {
 
 import { SpaceShell, type NavGroup } from "@/components/qa/shell";
 import { RequireRole } from "@/lib/auth/route-guard";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 export const Route = createFileRoute("/enseignant")({ component: TeacherLayout });
 
-const groups: NavGroup[] = [
-  {
-    title: "Gestion des quiz",
-    items: [
-      { to: "/enseignant", label: "Accueil", icon: Home },
-      { to: "/enseignant/classes", label: "Classes et groupes", icon: GraduationCap },
-      { to: "/enseignant/emploi-du-temps", label: "Emploi du temps", icon: CalendarClock },
-      { to: "/enseignant/quiz", label: "Mes quiz", icon: ListChecks },
-      { to: "/enseignant/nouveau-quiz", label: "Nouveau quiz", icon: PlusCircle },
-      { to: "/enseignant/editeur", label: "Éditeur de questions", icon: PencilLine },
-      { to: "/enseignant/banque", label: "Banque de questions", icon: Library },
-      { to: "/enseignant/importer", label: "Importer", icon: Upload },
-      { to: "/enseignant/questions-pretes", label: "Questions prêtes à l’emploi", icon: Sparkles },
-      { to: "/enseignant/pdf", label: "Questions à partir d’un PDF", icon: FileText },
-    ],
-  },
-  {
-    title: "Suivi et résultats",
-    items: [
-      { to: "/enseignant/suivi", label: "Suivi des épreuves", icon: Activity },
-      { to: "/enseignant/resultats", label: "Accueil résultats", icon: BarChart3 },
-      { to: "/enseignant/resultats-eleves", label: "Résultats des élèves", icon: Users },
-      { to: "/enseignant/analyses", label: "Analyses de la classe", icon: PieChart },
-      { to: "/enseignant/fiche-eleve", label: "Fiche d’un élève", icon: User },
-      { to: "/enseignant/classement", label: "Classement", icon: Trophy },
-      { to: "/enseignant/succes", label: "Niveaux et progression", icon: Award },
-      { to: "/enseignant/export", label: "Export CSV", icon: Download },
-    ],
-  },
-];
-
 function TeacherLayout() {
+  const { dict } = useI18n();
+  const groups: NavGroup[] = [
+    {
+      title: dict.nav.teacher.groupQuizzes,
+      items: [
+        { to: "/enseignant", label: dict.nav.teacher.home, icon: Home },
+        { to: "/enseignant/classes", label: dict.nav.teacher.classes, icon: GraduationCap },
+        {
+          to: "/enseignant/emploi-du-temps",
+          label: dict.nav.teacher.timetable,
+          icon: CalendarClock,
+        },
+        { to: "/enseignant/quiz", label: dict.nav.teacher.quizzes, icon: ClipboardCheck },
+        { to: "/enseignant/nouveau-quiz", label: dict.nav.teacher.newQuiz, icon: PlusCircle },
+        { to: "/enseignant/editeur", label: dict.nav.teacher.editor, icon: FilePenLine },
+        { to: "/enseignant/banque", label: dict.nav.teacher.bank, icon: Library },
+        { to: "/enseignant/importer", label: dict.nav.teacher.import, icon: Upload },
+        {
+          to: "/enseignant/questions-pretes",
+          label: dict.nav.teacher.readyQuestions,
+          icon: BookOpen,
+        },
+        { to: "/enseignant/pdf", label: dict.nav.teacher.pdf, icon: FileText },
+      ],
+    },
+    {
+      title: dict.nav.teacher.groupTracking,
+      items: [
+        { to: "/enseignant/suivi", label: dict.nav.teacher.monitoring, icon: Activity },
+        { to: "/enseignant/resultats", label: dict.nav.teacher.resultsHome, icon: BarChart3 },
+        { to: "/enseignant/resultats-eleves", label: dict.nav.teacher.studentResults, icon: Users },
+        { to: "/enseignant/analyses", label: dict.nav.teacher.analytics, icon: PieChart },
+        { to: "/enseignant/fiche-eleve", label: dict.nav.teacher.studentProfile, icon: User },
+        { to: "/enseignant/classement", label: dict.nav.teacher.leaderboard, icon: Trophy },
+        { to: "/enseignant/succes", label: dict.nav.teacher.levels, icon: Award },
+        { to: "/enseignant/export", label: dict.nav.teacher.export, icon: Download },
+      ],
+    },
+  ];
+
   return (
     <RequireRole allowedRoles={["teacher"]} loginRole="enseignant" requireApproved>
-      <SpaceShell module="Espace enseignant" groups={groups}>
+      <SpaceShell module={dict.roles.teacherSpace} groups={groups}>
         <Outlet />
       </SpaceShell>
     </RequireRole>

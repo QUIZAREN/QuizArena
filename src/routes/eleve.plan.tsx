@@ -3,19 +3,22 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { PageHeader, Panel, StatusBadge, scoreTone } from "@/components/qa/kit";
+import { PageHeader, Panel, StatusBadge } from "@/components/qa/kit";
 import { listStudentHistory } from "@/lib/api/analytics";
 import { listStudentQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/eleve/plan")({
-  head: () => seo("Plan de révision", "Suggestions de révision basées sur vos résultats réels."),
+  head: () => seo("Study Plan", "Revision priorities based on your actual graded results."),
   component: Plan,
 });
 
 function Plan() {
   const { profile } = useAuth();
+  const { dict, format } = useI18n();
+
   const historyQuery = useQuery({
     queryKey: ["student", "history", profile?.id],
     queryFn: () => listStudentHistory(profile!.id),
@@ -48,62 +51,53 @@ function Plan() {
 
   return (
     <>
-      <PageHeader
-        title="Plan de révision"
-        subtitle="Priorités calculées automatiquement à partir de vos tentatives notées."
-      />
+      <PageHeader title={dict.plan.title} subtitle={dict.plan.subtitle} />
       {historyQuery.isLoading || quizzesQuery.isLoading ? (
         <div className="flex items-center gap-2 py-12 text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          Analyse de vos résultats…
+          {dict.plan.loading}
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <Panel title="Matières à travailler en priorité">
+          <Panel title={dict.plan.prioritiesTitle}>
             {priorities.length === 0 ? (
-              <p className="text-muted-foreground">
-                Complétez votre premier quiz noté pour obtenir des recommandations personnalisées.
-              </p>
+              <p className="text-muted-foreground">{dict.plan.emptyPriorities}</p>
             ) : (
               <ul className="divide-y">
-                {priorities.map((p) => {
-                  const tone = scoreTone(p.average);
-                  return (
-                    <li
-                      key={p.subject}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div>
-                        <p className="font-medium">{p.subject}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {p.count} tentative{p.count > 1 ? "s" : ""} notée{p.count > 1 ? "s" : ""}
-                        </p>
-                      </div>
-                      <StatusBadge tone={tone === "primary" ? "primary" : tone}>
-                        {p.average} %
-                      </StatusBadge>
-                    </li>
-                  );
-                })}
+                {priorities.map((p) => (
+                  <li
+                    key={p.subject}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="font-medium">{p.subject}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {format(dict.plan.gradedCount, { count: p.count })}
+                      </p>
+                    </div>
+                    <StatusBadge tone="primary">{p.average} %</StatusBadge>
+                  </li>
+                ))}
               </ul>
             )}
           </Panel>
-          <Panel title="Révisions ouvertes" className="h-fit">
+          <Panel title={dict.plan.openRevisionsTitle} className="h-fit">
             {revisions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Aucune révision libre n’est encore publiée.
-              </p>
+              <p className="text-sm text-muted-foreground">{dict.plan.emptyRevisions}</p>
             ) : (
               <ul className="space-y-3">
                 {revisions.slice(0, 5).map((r) => (
-                  <li key={r.id} className="rounded-[9px] border p-3">
+                  <li key={r.id} className="rounded-[12px] border bg-surface-tint-2/60 p-3.5">
                     <p className="font-medium">{r.title}</p>
                     <p className="text-sm text-muted-foreground">
-                      {r.subject} · {r.question_count} questions
+                      {r.subject} ·{" "}
+                      {r.question_count === 1
+                        ? dict.common.questionSingle
+                        : format(dict.common.questions, { count: r.question_count })}
                     </p>
-                    <Button asChild size="sm" variant="outline" className="mt-2 w-full">
+                    <Button asChild size="sm" variant="outline" className="mt-2.5 w-full">
                       <Link to="/eleve/consignes" search={{ quizId: r.id }}>
-                        Réviser
+                        {dict.plan.practiceBtn}
                       </Link>
                     </Button>
                   </li>

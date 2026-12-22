@@ -1,28 +1,30 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { CalendarDays, FileText, Home, ListChecks, TrendingUp } from "lucide-react";
+import { BarChart3, CalendarDays, FileText, Home, ListChecks } from "lucide-react";
 
 import { SpaceShell, type NavGroup } from "@/components/qa/shell";
 import { RequireRole } from "@/lib/auth/route-guard";
+import { useI18n } from "@/lib/i18n/i18n-context";
 
 export const Route = createFileRoute("/eleve")({ component: StudentLayout });
 
-const groups: NavGroup[] = [
-  {
-    title: null,
-    items: [
-      { to: "/eleve", label: "Accueil", icon: Home },
-      { to: "/eleve/quiz", label: "Quiz disponibles", icon: ListChecks },
-      { to: "/eleve/pdf", label: "Réviser depuis un PDF", icon: FileText },
-      { to: "/eleve/plan", label: "Plan de révision", icon: CalendarDays },
-      { to: "/eleve/performances", label: "Mes performances", icon: TrendingUp },
-    ],
-  },
-];
-
 function StudentLayout() {
+  const { dict } = useI18n();
+  const groups: NavGroup[] = [
+    {
+      title: null,
+      items: [
+        { to: "/eleve", label: dict.nav.student.home, icon: Home },
+        { to: "/eleve/quiz", label: dict.nav.student.quizzes, icon: ListChecks },
+        { to: "/eleve/pdf", label: dict.nav.student.pdf, icon: FileText },
+        { to: "/eleve/plan", label: dict.nav.student.plan, icon: CalendarDays },
+        { to: "/eleve/performances", label: dict.nav.student.performances, icon: BarChart3 },
+      ],
+    },
+  ];
+
   return (
     <RequireRole allowedRoles={["student"]} loginRole="eleve">
-      <SpaceShell module="Espace élève" groups={groups}>
+      <SpaceShell module={dict.roles.studentSpace} groups={groups}>
         <Outlet />
       </SpaceShell>
     </RequireRole>

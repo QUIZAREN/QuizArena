@@ -1,35 +1,12 @@
 /*
  * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * - Keep every @import in this top block, above @theme and the rest of the file. Install an
- *   npm package before @importing its CSS. Never @import a remote URL (web fonts, CDN CSS): the
- *   build resolves @import from the filesystem. Load those with a <link> in the head() of
- *   src/routes/__root.tsx and name the family in a --font-* token in @theme inline below.
+ * QuizArena Visual Identity: Vanilla Ice + Blueberry Blue
  */
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
-
-/*
- * Design system definition.
- *
- * The design lives in this file: oklch color tokens on the shadcn variables
- * (--background, --foreground, --primary, --secondary, --muted, --accent, ...) plus
- * new tokens as needed, font tokens, and custom styles and animations.
- * --popover colours dropdown, select, menu and popover panels and follows --card;
- * --accent colours their highlighted item.
- *
- * The @theme inline block maps CSS custom properties to Tailwind utility
- * classes (e.g. --color-primary -> bg-primary, text-primary).
- *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
- *
- * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
- * 2. Register it in @theme inline as --color-<name>: var(--<name>)
- */
 
 @theme inline {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -45,6 +22,10 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-text: var(--danger-text);
+  --color-surface-tint-1: var(--surface-tint-1);
+  --color-surface-tint-2: var(--surface-tint-2);
+  --color-surface-tint-3: var(--surface-tint-3);
+  --color-surface-tint-4: var(--surface-tint-4);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -87,100 +68,131 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Light Mode — Vanilla Ice canvas + Blueberry Blue identity */
 :root {
-  --radius: 0.5625rem;
-  --background: oklch(0.984 0.003 247.9);
-  --foreground: oklch(0.245 0.039 264.4);
-  --card: oklch(1.000 0.000 0.0);
-  --card-foreground: oklch(0.245 0.039 264.4);
+  --radius: 0.625rem;
+  --background: oklch(0.972 0.014 95);
+  --foreground: oklch(0.255 0.055 257);
+  --card: oklch(0.988 0.008 95);
+  --card-foreground: oklch(0.255 0.055 257);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.585 0.204 277.1);
-  --primary-foreground: oklch(1.000 0.000 0.0);
-  --primary-hover: oklch(0.511 0.230 277.0);
-  --primary-soft: oklch(0.962 0.018 272.3);
-  --primary-text: oklch(0.457 0.215 277.0);
-  --secondary: oklch(1.000 0.000 0.0);
-  --secondary-foreground: oklch(0.245 0.039 264.4);
-  --muted: oklch(0.968 0.007 247.9);
-  --muted-foreground: oklch(0.554 0.041 257.4);
-  --accent: oklch(0.962 0.018 272.3);
-  --accent-foreground: oklch(0.245 0.039 264.4);
-  --destructive: oklch(0.505 0.190 27.5);
-  --destructive-foreground: oklch(1.000 0.000 0.0);
-  --success: oklch(0.696 0.149 162.5);
-  --success-soft: oklch(0.979 0.021 166.1);
-  --success-text: oklch(0.508 0.105 165.6);
-  --warning: oklch(0.769 0.165 70.1);
-  --warning-soft: oklch(0.987 0.021 95.3);
-  --warning-text: oklch(0.555 0.146 49.0);
-  --danger: oklch(0.637 0.208 25.3);
-  --danger-soft: oklch(0.971 0.013 17.4);
-  --danger-text: oklch(0.505 0.190 27.5);
-  --border: oklch(0.929 0.013 255.5);
-  --input: oklch(0.929 0.013 255.5);
-  --ring: oklch(0.585 0.204 277.1);
-  --chart-1: oklch(0.585 0.204 277.1);
-  --chart-2: oklch(0.696 0.149 162.5);
-  --chart-3: oklch(0.769 0.165 70.1);
-  --chart-4: oklch(0.511 0.230 277.0);
-  --chart-5: oklch(0.554 0.041 257.4);
-  --sidebar: oklch(1.000 0.000 0.0);
-  --sidebar-foreground: oklch(0.245 0.039 264.4);
-  --sidebar-primary: oklch(0.585 0.204 277.1);
-  --sidebar-primary-foreground: oklch(1.000 0.000 0.0);
-  --sidebar-accent: oklch(0.962 0.018 272.3);
-  --sidebar-accent-foreground: oklch(0.245 0.039 264.4);
-  --sidebar-border: oklch(0.929 0.013 255.5);
-  --sidebar-ring: oklch(0.585 0.204 277.1);
+
+  --primary: oklch(0.515 0.092 257);
+  --primary-foreground: oklch(0.985 0.01 95);
+  --primary-hover: oklch(0.445 0.096 257);
+  --primary-soft: oklch(0.93 0.025 255);
+  --primary-text: oklch(0.38 0.092 257);
+
+  --secondary: oklch(0.955 0.016 95);
+  --secondary-foreground: oklch(0.275 0.058 257);
+  --muted: oklch(0.942 0.014 245);
+  --muted-foreground: oklch(0.465 0.048 257);
+  --accent: oklch(0.922 0.028 255);
+  --accent-foreground: oklch(0.255 0.055 257);
+
+  /* Semantic tokens strictly derived from Blueberry Blue + Vanilla Ice */
+  --destructive: oklch(0.355 0.086 258);
+  --destructive-foreground: oklch(0.985 0.01 95);
+
+  --success: oklch(0.455 0.095 257);
+  --success-soft: oklch(0.925 0.028 254);
+  --success-text: oklch(0.345 0.088 257);
+
+  --warning: oklch(0.585 0.072 252);
+  --warning-soft: oklch(0.948 0.02 248);
+  --warning-text: oklch(0.385 0.07 256);
+
+  --danger: oklch(0.355 0.086 258);
+  --danger-soft: oklch(0.902 0.036 256);
+  --danger-text: oklch(0.265 0.072 258);
+
+  --surface-tint-1: oklch(0.936 0.024 255);
+  --surface-tint-2: oklch(0.955 0.017 248);
+  --surface-tint-3: oklch(0.916 0.031 256);
+  --surface-tint-4: oklch(0.948 0.018 95);
+
+  --border: oklch(0.875 0.022 252);
+  --input: oklch(0.865 0.024 252);
+  --ring: oklch(0.515 0.092 257);
+
+  --chart-1: oklch(0.515 0.092 257);
+  --chart-2: oklch(0.395 0.088 257);
+  --chart-3: oklch(0.635 0.074 254);
+  --chart-4: oklch(0.735 0.052 250);
+  --chart-5: oklch(0.3 0.075 258);
+
+  --sidebar: oklch(0.984 0.01 95);
+  --sidebar-foreground: oklch(0.255 0.055 257);
+  --sidebar-primary: oklch(0.515 0.092 257);
+  --sidebar-primary-foreground: oklch(0.985 0.01 95);
+  --sidebar-accent: oklch(0.93 0.025 255);
+  --sidebar-accent-foreground: oklch(0.255 0.055 257);
+  --sidebar-border: oklch(0.88 0.022 252);
+  --sidebar-ring: oklch(0.515 0.092 257);
 }
 
+/* Dark Mode — Deep Blueberry Blue canvas + Vanilla Ice accents */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0.028 264.0);
-  --foreground: oklch(0.960 0.006 250.0);
-  --card: oklch(0.195 0.030 264.0);
-  --card-foreground: oklch(0.960 0.006 250.0);
+  --background: oklch(0.205 0.042 257);
+  --foreground: oklch(0.962 0.015 95);
+  --card: oklch(0.252 0.048 257);
+  --card-foreground: oklch(0.962 0.015 95);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.675 0.190 277.0);
-  --primary-foreground: oklch(0.990 0.002 260.0);
-  --primary-hover: oklch(0.725 0.175 277.0);
-  --primary-soft: oklch(0.285 0.075 275.0);
-  --primary-text: oklch(0.830 0.115 276.0);
-  --secondary: oklch(0.245 0.030 262.0);
-  --secondary-foreground: oklch(0.960 0.006 250.0);
-  --muted: oklch(0.245 0.028 262.0);
-  --muted-foreground: oklch(0.715 0.030 258.0);
-  --accent: oklch(0.285 0.075 275.0);
-  --accent-foreground: oklch(0.960 0.006 250.0);
-  --destructive: oklch(0.630 0.210 25.0);
-  --destructive-foreground: oklch(0.990 0.002 260.0);
-  --success: oklch(0.696 0.155 162.5);
-  --success-soft: oklch(0.255 0.060 164.0);
-  --success-text: oklch(0.820 0.115 164.0);
-  --warning: oklch(0.785 0.165 72.0);
-  --warning-soft: oklch(0.275 0.065 70.0);
-  --warning-text: oklch(0.865 0.120 76.0);
-  --danger: oklch(0.655 0.205 24.5);
-  --danger-soft: oklch(0.265 0.075 22.0);
-  --danger-text: oklch(0.835 0.115 22.0);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.675 0.190 277.0);
-  --chart-1: oklch(0.675 0.190 277.0);
-  --chart-2: oklch(0.696 0.155 162.5);
-  --chart-3: oklch(0.785 0.165 72.0);
-  --chart-4: oklch(0.627 0.220 303.9);
-  --chart-5: oklch(0.655 0.205 24.5);
-  --sidebar: oklch(0.178 0.029 264.0);
-  --sidebar-foreground: oklch(0.960 0.006 250.0);
-  --sidebar-primary: oklch(0.675 0.190 277.0);
-  --sidebar-primary-foreground: oklch(0.990 0.002 260.0);
-  --sidebar-accent: oklch(0.285 0.075 275.0);
-  --sidebar-accent-foreground: oklch(0.960 0.006 250.0);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.675 0.190 277.0);
+
+  --primary: oklch(0.945 0.018 95);
+  --primary-foreground: oklch(0.205 0.042 257);
+  --primary-hover: oklch(0.975 0.012 95);
+  --primary-soft: oklch(0.325 0.056 257);
+  --primary-text: oklch(0.955 0.016 95);
+
+  --secondary: oklch(0.292 0.05 257);
+  --secondary-foreground: oklch(0.955 0.016 95);
+  --muted: oklch(0.295 0.046 257);
+  --muted-foreground: oklch(0.795 0.026 248);
+  --accent: oklch(0.335 0.058 257);
+  --accent-foreground: oklch(0.962 0.015 95);
+
+  --destructive: oklch(0.92 0.02 95);
+  --destructive-foreground: oklch(0.205 0.042 257);
+
+  --success: oklch(0.91 0.022 95);
+  --success-soft: oklch(0.315 0.054 257);
+  --success-text: oklch(0.95 0.016 95);
+
+  --warning: oklch(0.815 0.036 248);
+  --warning-soft: oklch(0.3 0.048 255);
+  --warning-text: oklch(0.915 0.02 95);
+
+  --danger: oklch(0.735 0.046 250);
+  --danger-soft: oklch(0.355 0.062 257);
+  --danger-text: oklch(0.965 0.014 95);
+
+  --surface-tint-1: oklch(0.298 0.054 257);
+  --surface-tint-2: oklch(0.278 0.05 257);
+  --surface-tint-3: oklch(0.326 0.058 257);
+  --surface-tint-4: oklch(0.268 0.046 256);
+
+  --border: oklch(0.95 0.015 95 / 14%);
+  --input: oklch(0.95 0.015 95 / 18%);
+  --ring: oklch(0.92 0.02 95);
+
+  --chart-1: oklch(0.945 0.018 95);
+  --chart-2: oklch(0.82 0.034 250);
+  --chart-3: oklch(0.7 0.048 252);
+  --chart-4: oklch(0.58 0.064 255);
+  --chart-5: oklch(0.47 0.072 257);
+
+  --sidebar: oklch(0.18 0.038 257);
+  --sidebar-foreground: oklch(0.962 0.015 95);
+  --sidebar-primary: oklch(0.945 0.018 95);
+  --sidebar-primary-foreground: oklch(0.205 0.042 257);
+  --sidebar-accent: oklch(0.315 0.054 257);
+  --sidebar-accent-foreground: oklch(0.962 0.015 95);
+  --sidebar-border: oklch(0.95 0.015 95 / 14%);
+  --sidebar-ring: oklch(0.92 0.02 95);
 }
 
 @layer base {
