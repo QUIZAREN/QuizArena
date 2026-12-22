@@ -107,6 +107,13 @@ export const en = {
     suspended: "Suspended",
     unscheduled: "Unscheduled",
   },
+  urgency: {
+    urgent: "Urgent",
+    dueSoon: "Due soon",
+    upcoming: "Upcoming",
+    completed: "Completed",
+    expired: "Expired",
+  },
   landing: {
     tagline: "The online quiz platform for schools",
     heroTitle: "Clear quizzes for every classroom",

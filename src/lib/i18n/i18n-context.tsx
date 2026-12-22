@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
 import type { AssessmentType, AttemptStatus } from "@/lib/supabase/database.types";
 import { en, type TranslationDict } from "./locales/en";
@@ -14,14 +6,38 @@ import { fr } from "./locales/fr";
 
 export type Locale = "fr" | "en";
 
-const STORAGE_KEY = "quizarena-v2-locale";
+export const LOCALE_STORAGE_KEY = "quizarena-v2-locale";
 
 const dictionaries: Record<Locale, TranslationDict> = { fr, en };
 
-function readInitialLocale(): Locale {
+/* -------------------------------------------------------------------------- */
+/* HMR-safe external locale store (immune to Vite Fast Refresh context split) */
+/* -------------------------------------------------------------------------- */
+
+type LocaleStore = {
+  locale: Locale;
+  initialized: boolean;
+  listeners: Set<() => void>;
+};
+
+const STORE_SYMBOL = Symbol.for("quizarena.i18n.store");
+const globalContainer = globalThis as typeof globalThis & { [STORE_SYMBOL]?: LocaleStore };
+
+function getStore(): LocaleStore {
+  if (!globalContainer[STORE_SYMBOL]) {
+    globalContainer[STORE_SYMBOL] = {
+      locale: "fr",
+      initialized: false,
+      listeners: new Set(),
+    };
+  }
+  return globalContainer[STORE_SYMBOL]!;
+}
+
+function readStoredLocale(): Locale {
   if (typeof window === "undefined") return "fr";
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (saved === "en" || saved === "fr") return saved;
   } catch {
     // ignore storage errors
@@ -32,6 +48,47 @@ function readInitialLocale(): Locale {
 function applyLocaleToDom(locale: Locale) {
   if (typeof document === "undefined") return;
   document.documentElement.lang = locale;
+}
+
+function emit() {
+  for (const listener of getStore().listeners) {
+    listener();
+  }
+}
+
+export function setGlobalLocale(next: Locale) {
+  const store = getStore();
+  if (next !== "fr" && next !== "en") return;
+  store.locale = next;
+  store.initialized = true;
+  applyLocaleToDom(next);
+  try {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+  } catch {
+    // ignore storage errors
+  }
+  emit();
+}
+
+export function toggleGlobalLocale() {
+  const store = getStore();
+  setGlobalLocale(store.locale === "fr" ? "en" : "fr");
+}
+
+function subscribeLocale(listener: () => void): () => void {
+  const store = getStore();
+  store.listeners.add(listener);
+  return () => {
+    store.listeners.delete(listener);
+  };
+}
+
+function getClientSnapshot(): Locale {
+  return getStore().locale;
+}
+
+function getServerSnapshot(): Locale {
+  return "fr";
 }
 
 export function interpolate(template: string, params?: Record<string, string | number>): string {
@@ -159,11 +216,7 @@ export interface I18nContextValue {
   formatError: (error: unknown) => string;
 }
 
-function buildValue(
-  locale: Locale,
-  setLocale: (locale: Locale) => void,
-  toggleLocale: () => void,
-): I18nContextValue {
+function buildValue(locale: Locale): I18nContextValue {
   const dict = dictionaries[locale];
   const dateLocale = locale === "en" ? "en-US" : "fr-FR";
 
@@ -171,8 +224,8 @@ function buildValue(
     locale,
     dateLocale,
     dict,
-    setLocale,
-    toggleLocale,
+    setLocale: setGlobalLocale,
+    toggleLocale: toggleGlobalLocale,
     format: interpolate,
     formatDateTime: (iso) => {
       if (!iso) return "—";
@@ -223,54 +276,35 @@ function buildValue(
   };
 }
 
-const defaultValue = buildValue(
-  "fr",
-  () => undefined,
-  () => undefined,
-);
-
-const I18nContext = createContext<I18nContextValue>(defaultValue);
-
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("fr");
-
   useEffect(() => {
-    const initial = readInitialLocale();
-    setLocaleState(initial);
+    const store = getStore();
+    const initial = readStoredLocale();
+    store.initialized = true;
     applyLocaleToDom(initial);
-  }, []);
-
-  const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    applyLocaleToDom(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // ignore storage errors
+    if (store.locale !== initial) {
+      store.locale = initial;
+      emit();
     }
-  }, []);
 
-  const toggleLocale = useCallback(() => {
-    setLocaleState((prev) => {
-      const next: Locale = prev === "fr" ? "en" : "fr";
-      applyLocaleToDom(next);
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next);
-      } catch {
-        // ignore storage errors
+    const handleStorage = (event: StorageEvent) => {
+      if (
+        event.key === LOCALE_STORAGE_KEY &&
+        (event.newValue === "en" || event.newValue === "fr")
+      ) {
+        store.locale = event.newValue;
+        applyLocaleToDom(event.newValue);
+        emit();
       }
-      return next;
-    });
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  const value = useMemo(
-    () => buildValue(locale, setLocale, toggleLocale),
-    [locale, setLocale, toggleLocale],
-  );
-
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return <>{children}</>;
 }
 
 export function useI18n(): I18nContextValue {
-  return useContext(I18nContext);
+  const locale = useSyncExternalStore(subscribeLocale, getClientSnapshot, getServerSnapshot);
+  return useMemo(() => buildValue(locale), [locale]);
 }

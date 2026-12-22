@@ -109,6 +109,13 @@ export const fr: TranslationDict = {
     suspended: "Suspendu",
     unscheduled: "Non planifié",
   },
+  urgency: {
+    urgent: "Urgent",
+    dueSoon: "Bientôt dû",
+    upcoming: "À venir",
+    completed: "Terminé",
+    expired: "Expiré",
+  },
   landing: {
     tagline: "La plateforme de quiz pour les écoles",
     heroTitle: "Des quiz clairs, pour toute la classe",

@@ -77,6 +77,11 @@ export interface DjangoStudentQuizItem {
     label: string;
     can_start_or_resume: boolean;
   };
+  priority?: {
+    tier: 0 | 1 | 2 | 3;
+    urgency: "urgent" | "due_soon" | "upcoming" | "completed" | "expired";
+    sort_time_ms: number | null;
+  };
 }
 
 export interface DjangoStudentQuizzesResponse {

@@ -24,6 +24,9 @@ POINTS_PER_LEVEL = 100
 TEST_EARLY_OPEN_MINUTES = 15
 TEST_COUNTDOWN_SECONDS = 3
 TEST_QUESTION_DURATION_SECONDS = 25
+TEST_DUE_SOON_HOURS = 24
+DEVOIR_URGENT_HOURS = 24
+DEVOIR_DUE_SOON_HOURS = 72
 
 SCORE_BANDS = (
     ("0–9", 0, 49),
@@ -122,6 +125,73 @@ def compute_quiz_availability(quiz: dict[str, Any], now_dt: datetime) -> dict[st
     if now_dt.timestamp() < end_ts:
         return {"state": "live", "label": "En direct", "can_start_or_resume": True}
     return {"state": "closed", "label": "Terminé", "can_start_or_resume": False}
+
+
+def compute_quiz_priority(
+    quiz: dict[str, Any],
+    availability: dict[str, Any],
+    now_dt: datetime,
+) -> dict[str, Any]:
+    """Compute server-time urgency tier & sort metadata for student dashboards.
+
+    Tiers (ascending sort order):
+      0 = unfinished urgent / due soon (live, waiting room, or approaching deadline/start)
+      1 = unfinished upcoming (more time remaining)
+      2 = completed (submitted)
+      3 = expired / closed without successful submission
+    """
+    state = availability.get("state")
+    q_type = quiz.get("assessment_type")
+    latest_status = (quiz.get("latest_attempt") or {}).get("status")
+
+    target_dt = (
+        _parse_iso(quiz.get("scheduled_start_at"))
+        if q_type == "test"
+        else _parse_iso(quiz.get("deadline_at"))
+    )
+    sort_time_ms = int(target_dt.timestamp() * 1000) if target_dt else None
+
+    if state == "completed" or (
+        state not in ("in_progress", "live", "waiting_room", "open", "upcoming")
+        and latest_status == "submitted"
+    ):
+        return {"tier": 2, "urgency": "completed", "sort_time_ms": sort_time_ms}
+
+    if state in ("expired", "closed"):
+        return {"tier": 3, "urgency": "expired", "sort_time_ms": sort_time_ms}
+
+    hours_until = (
+        (target_dt.timestamp() - now_dt.timestamp()) / 3600.0 if target_dt else None
+    )
+
+    if q_type == "test":
+        if state in ("live", "waiting_room"):
+            return {"tier": 0, "urgency": "urgent", "sort_time_ms": sort_time_ms}
+        if hours_until is not None and hours_until <= TEST_DUE_SOON_HOURS:
+            return {"tier": 0, "urgency": "due_soon", "sort_time_ms": sort_time_ms}
+        return {"tier": 1, "urgency": "upcoming", "sort_time_ms": sort_time_ms}
+
+    if q_type == "devoir" and hours_until is not None:
+        if hours_until <= DEVOIR_URGENT_HOURS:
+            return {"tier": 0, "urgency": "urgent", "sort_time_ms": sort_time_ms}
+        if hours_until <= DEVOIR_DUE_SOON_HOURS:
+            return {"tier": 0, "urgency": "due_soon", "sort_time_ms": sort_time_ms}
+
+    return {"tier": 1, "urgency": "upcoming", "sort_time_ms": sort_time_ms}
+
+
+def _priority_sort_key(item: dict[str, Any]) -> tuple[int, int, int, str]:
+    priority = item.get("priority") or {}
+    tier = int(priority.get("tier", 1))
+    urgency = priority.get("urgency", "upcoming")
+    urgency_rank = 0 if urgency == "urgent" else 1 if urgency == "due_soon" else 2
+    sort_time_ms = priority.get("sort_time_ms")
+    # Put closest upcoming deadline/start first; items without a date sort after dated items
+    ts_rank = int(sort_time_ms) if sort_time_ms is not None else 10**15
+    if tier in (2, 3) and sort_time_ms is not None:
+        # Most recent completed/expired items first
+        ts_rank = -int(sort_time_ms)
+    return (tier, urgency_rank, ts_rank, str(item.get("title") or "").lower())
 
 
 def compute_score_distribution(scores: list[int]) -> list[dict[str, Any]]:
@@ -240,8 +310,12 @@ class StudentService:
             if assessment_type and q.get("assessment_type") != assessment_type:
                 continue
             item = dict(q)
-            item["availability"] = compute_quiz_availability(item, now_dt)
+            availability = compute_quiz_availability(item, now_dt)
+            item["availability"] = availability
+            item["priority"] = compute_quiz_priority(item, availability, now_dt)
             enriched.append(item)
+
+        enriched.sort(key=_priority_sort_key)
 
         return {
             "server_now": server_now,

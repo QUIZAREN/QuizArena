@@ -101,7 +101,7 @@ export function StatCard({ label, value, hint }: { label: string; value: string;
   );
 }
 
-export type Tone = "success" | "neutral" | "faint" | "warning" | "primary" | "danger";
+export type Tone = "success" | "neutral" | "faint" | "warning" | "primary" | "danger" | "urgent";
 
 const toneClass: Record<Tone, string> = {
   success: "bg-success-soft text-success-text",
@@ -110,6 +110,7 @@ const toneClass: Record<Tone, string> = {
   warning: "bg-warning-soft text-warning-text",
   primary: "bg-primary-soft text-primary-text",
   danger: "bg-danger-soft text-danger-text",
+  urgent: "bg-urgent-soft text-urgent-text",
 };
 
 const statusTones: Record<string, Tone> = {
@@ -164,6 +165,11 @@ const statusTones: Record<string, Tone> = {
   "En direct": "danger",
   "Live now": "danger",
   live: "danger",
+  Urgent: "urgent",
+  urgent: "urgent",
+  due_soon: "warning",
+  "Due soon": "warning",
+  "Bientôt dû": "warning",
   Expiré: "danger",
   Expired: "danger",
   expired: "danger",

@@ -34,6 +34,7 @@ export function LanguageToggle({
               <button
                 key={code}
                 type="button"
+                data-locale={code}
                 aria-pressed={active}
                 onClick={() => setLocale(code)}
                 className={cn(
@@ -43,7 +44,7 @@ export function LanguageToggle({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {code}
+                {code.toUpperCase()}
               </button>
             );
           })}
@@ -71,6 +72,7 @@ export function LanguageToggle({
           <button
             key={code}
             type="button"
+            data-locale={code}
             aria-pressed={active}
             onClick={() => setLocale(code)}
             className={cn(
@@ -80,7 +82,7 @@ export function LanguageToggle({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {code}
+            {code.toUpperCase()}
           </button>
         );
       })}

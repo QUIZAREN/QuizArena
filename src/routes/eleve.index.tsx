@@ -358,26 +358,26 @@ function AccueilEleve() {
         aria-label={dict.studentDashboard.pageTitle}
         className="grid grid-cols-1 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_auto]"
       >
-        <div className="relative overflow-hidden rounded-[22px] bg-primary px-7 py-7 text-primary-foreground shadow-[0_14px_34px_-18px_rgba(32,51,84,0.45)] sm:px-9 sm:py-8">
+        <div className="relative overflow-hidden rounded-[22px] border border-banner-border bg-banner px-7 py-7 text-banner-foreground shadow-[0_14px_34px_-18px_rgba(12,22,40,0.55)] sm:px-9 sm:py-8">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-14 -right-12 size-48 rounded-full bg-primary-foreground/10"
+            className="pointer-events-none absolute -top-14 -right-12 size-48 rounded-full bg-banner-foreground/8"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute right-24 -bottom-16 size-36 rounded-full bg-primary-foreground/8"
+            className="pointer-events-none absolute right-24 -bottom-16 size-36 rounded-full bg-banner-foreground/6"
           />
 
           <div className="relative z-10 flex items-center justify-between gap-6">
             <div className="min-w-0 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1 text-xs font-semibold tracking-wide">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-banner-foreground/12 px-3 py-1 text-xs font-semibold tracking-wide ring-1 ring-banner-foreground/15">
                 <GraduationCap className="size-3.5" strokeWidth={1.75} />
                 {dict.studentDashboard.badge}
               </span>
               <h1 className="mt-3 text-[28px] leading-tight font-bold tracking-tight sm:text-[32px]">
                 {format(dict.studentDashboard.hello, { name: firstName })}
               </h1>
-              <p className="mt-2 text-[15px] leading-relaxed text-primary-foreground/85">
+              <p className="mt-2 text-[15px] leading-relaxed text-banner-foreground/82">
                 {isLoading
                   ? dict.studentDashboard.loadingSummary
                   : format(dict.studentDashboard.summaryLine, {
@@ -389,9 +389,9 @@ function AccueilEleve() {
 
             <div
               aria-hidden="true"
-              className="hidden size-20 shrink-0 items-center justify-center rounded-2xl bg-primary-foreground/12 ring-1 ring-primary-foreground/20 sm:flex"
+              className="hidden size-20 shrink-0 items-center justify-center rounded-2xl bg-banner-foreground/10 ring-1 ring-banner-foreground/18 sm:flex"
             >
-              <BookOpen className="size-9 text-primary-foreground" strokeWidth={1.6} />
+              <BookOpen className="size-9 text-banner-foreground" strokeWidth={1.6} />
             </div>
           </div>
         </div>
@@ -406,7 +406,7 @@ function AccueilEleve() {
               nextLevel: level + 1,
             })}
             percent={levelPercent}
-            strokeClass="stroke-primary"
+            strokeClass="stroke-chart-1"
             icon={Trophy}
           />
           <CircularStat
@@ -417,7 +417,7 @@ function AccueilEleve() {
               nextLevel: level + 1,
             })}
             percent={levelPercent}
-            strokeClass="stroke-chart-3"
+            strokeClass="stroke-chart-2"
             icon={Award}
           />
         </div>
@@ -426,7 +426,7 @@ function AccueilEleve() {
       {loadError ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-primary/25 bg-primary-soft px-4 py-3 text-sm text-primary-text"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger-text"
         >
           <span className="flex items-center gap-2">
             <AlertCircle className="size-4 shrink-0" strokeWidth={1.75} />
@@ -500,6 +500,36 @@ function AccueilEleve() {
                   const SubjectIcon = getSubjectIcon(test.subject);
                   const tint = SURFACE_TINTS[(safeTestStart + idx) % SURFACE_TINTS.length];
                   const isStarting = startingQuizId === test.id;
+                  const urgency = test.priority?.urgency;
+                  const isUrgent = urgency === "urgent";
+                  const isExpired =
+                    urgency === "expired" ||
+                    test.availability.state === "expired" ||
+                    test.availability.state === "closed";
+                  const isCompleted =
+                    urgency === "completed" || test.availability.state === "completed";
+
+                  const urgencyLabel =
+                    urgency === "urgent"
+                      ? dict.urgency.urgent
+                      : urgency === "due_soon"
+                        ? dict.urgency.dueSoon
+                        : urgency === "completed"
+                          ? dict.urgency.completed
+                          : urgency === "expired"
+                            ? dict.urgency.expired
+                            : urgency === "upcoming"
+                              ? dict.urgency.upcoming
+                              : formatStatus(test.availability.label);
+
+                  const urgencyTone =
+                    isUrgent || isExpired
+                      ? "urgent"
+                      : isCompleted
+                        ? "success"
+                        : urgency === "due_soon"
+                          ? "warning"
+                          : statusTone(test.availability.label);
 
                   return (
                     <button
@@ -508,7 +538,14 @@ function AccueilEleve() {
                       disabled={isStarting}
                       onClick={() => handleCardClick(test)}
                       className={cn(
-                        "group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[18px] border border-border bg-card text-left",
+                        "group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[18px] border bg-card text-left",
+                        isUrgent
+                          ? "border-urgent/40"
+                          : isCompleted
+                            ? "border-success/35"
+                            : isExpired
+                              ? "border-danger/30 opacity-85"
+                              : "border-border",
                         "shadow-[0_4px_18px_-10px_rgba(32,51,84,0.16)] transition-all duration-200",
                         "hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-[0_14px_28px_-14px_rgba(32,51,84,0.24)]",
                         "focus-visible:ring-3 focus-visible:ring-ring/35 focus-visible:outline-hidden",
@@ -530,9 +567,7 @@ function AccueilEleve() {
                           <SubjectIcon className="size-5" strokeWidth={1.75} />
                         </span>
                         <span className="relative z-10">
-                          <StatusBadge tone={statusTone(test.availability.label)}>
-                            {formatStatus(test.availability.label)}
-                          </StatusBadge>
+                          <StatusBadge tone={urgencyTone}>{urgencyLabel}</StatusBadge>
                         </span>
                       </div>
 
@@ -562,22 +597,33 @@ function AccueilEleve() {
                                 ? dict.common.questionSingle
                                 : format(dict.common.questions, { count: test.question_count })}
                             </span>
-                            <span className="inline-flex items-center gap-1 font-semibold text-primary-text">
-                              {isStarting ? (
-                                <>
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                  {dict.studentDashboard.opening}
-                                </>
-                              ) : (
-                                <>
-                                  {getCardActionLabel(test)}
-                                  <ArrowRight
-                                    className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-                                    strokeWidth={1.75}
-                                  />
-                                </>
-                              )}
-                            </span>
+                            {isExpired ? (
+                              <span className="font-semibold text-danger-text">
+                                {dict.urgency.expired}
+                              </span>
+                            ) : (
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 font-semibold",
+                                  isCompleted ? "text-success-text" : "text-primary-text",
+                                )}
+                              >
+                                {isStarting ? (
+                                  <>
+                                    <Loader2 className="size-3.5 animate-spin" />
+                                    {dict.studentDashboard.opening}
+                                  </>
+                                ) : (
+                                  <>
+                                    {getCardActionLabel(test)}
+                                    <ArrowRight
+                                      className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                                      strokeWidth={1.75}
+                                    />
+                                  </>
+                                )}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -758,7 +804,7 @@ function AccueilEleve() {
                             </div>
                             <ProgressBar
                               value={submittedScore}
-                              tone="primary"
+                              tone={submittedScore >= 50 ? "success" : "danger"}
                               label={`${dict.studentDashboard.lastScore}: ${quiz.title}`}
                             />
                           </div>

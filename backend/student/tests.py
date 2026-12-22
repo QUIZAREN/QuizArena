@@ -11,6 +11,7 @@ from rest_framework.test import APITestCase
 from student.services import (
     compute_level_progress,
     compute_quiz_availability,
+    compute_quiz_priority,
     compute_score_distribution,
     percent_to_out_of_twenty,
 )
@@ -688,3 +689,136 @@ class StudentDomainHelpersTests(APITestCase):
             compute_quiz_availability(base, datetime(2026, 12, 22, 10, 30, tzinfo=timezone.utc))["state"],
             "closed",
         )
+
+    @patch("student.supabase_client.SupabaseClient.rpc")
+    @patch("student.supabase_client.SupabaseClient.select")
+    def test_tests_sorted_by_priority_urgent_due_soon_upcoming_completed_expired(
+        self, mock_select, mock_rpc
+    ):
+        now = "2026-12-22T10:00:00Z"
+        mock_select.return_value = [BASE_PROFILE]
+        mock_rpc.return_value = [
+            # Expired test (should land last — tier 3)
+            {
+                "id": "t-expired",
+                "title": "Expired Test",
+                "assessment_type": "test",
+                "scheduled_start_at": "2026-12-20T10:00:00Z",
+                "early_open_minutes": 15,
+                "countdown_seconds": 3,
+                "question_duration_seconds": 25,
+                "question_count": 4,
+                "max_attempts": 1,
+                "attempts_used": 0,
+                "in_progress_attempt_id": None,
+                "latest_attempt": None,
+                "server_now": now,
+            },
+            # Completed test (should land after unfinished — tier 2)
+            {
+                "id": "t-completed",
+                "title": "Completed Test",
+                "assessment_type": "test",
+                "scheduled_start_at": "2026-12-21T10:00:00Z",
+                "early_open_minutes": 15,
+                "countdown_seconds": 3,
+                "question_duration_seconds": 25,
+                "question_count": 4,
+                "max_attempts": 1,
+                "attempts_used": 1,
+                "in_progress_attempt_id": None,
+                "latest_attempt": {"id": "a-1", "status": "submitted", "score_percent": 90},
+                "server_now": now,
+            },
+            # Upcoming test far away (tier 1)
+            {
+                "id": "t-upcoming",
+                "title": "Far Upcoming Test",
+                "assessment_type": "test",
+                "scheduled_start_at": "2026-12-28T10:00:00Z",
+                "early_open_minutes": 15,
+                "countdown_seconds": 3,
+                "question_duration_seconds": 25,
+                "question_count": 4,
+                "max_attempts": 1,
+                "attempts_used": 0,
+                "in_progress_attempt_id": None,
+                "latest_attempt": None,
+                "server_now": now,
+            },
+            # Due soon test (within 24h — tier 0, due_soon)
+            {
+                "id": "t-due-soon",
+                "title": "Tomorrow Test",
+                "assessment_type": "test",
+                "scheduled_start_at": "2026-12-22T20:00:00Z",
+                "early_open_minutes": 15,
+                "countdown_seconds": 3,
+                "question_duration_seconds": 25,
+                "question_count": 4,
+                "max_attempts": 1,
+                "attempts_used": 0,
+                "in_progress_attempt_id": None,
+                "latest_attempt": None,
+                "server_now": now,
+            },
+            # Urgent test (waiting room open now — tier 0, urgent)
+            {
+                "id": "t-urgent",
+                "title": "Waiting Room Test",
+                "assessment_type": "test",
+                "scheduled_start_at": "2026-12-22T10:10:00Z",
+                "early_open_minutes": 15,
+                "countdown_seconds": 3,
+                "question_duration_seconds": 25,
+                "question_count": 4,
+                "max_attempts": 1,
+                "attempts_used": 0,
+                "in_progress_attempt_id": None,
+                "latest_attempt": None,
+                "server_now": now,
+            },
+        ]
+
+        with patch("student.supabase_client.SupabaseClient.verify_user_token", return_value=AUTH_USER):
+            from student.services import StudentService
+            from student.authentication import SupabaseUser
+
+            user = SupabaseUser(
+                id=STUDENT_ID,
+                email="eleve@ecole.fr",
+                access_token=TOKEN,
+                profile=BASE_PROFILE,
+                auth_user=AUTH_USER,
+            )
+            res = StudentService.list_available_quizzes(user, assessment_type="test")
+
+        self.assertEqual(
+            [q["id"] for q in res["quizzes"]],
+            ["t-urgent", "t-due-soon", "t-upcoming", "t-completed", "t-expired"],
+        )
+        self.assertEqual(
+            [q["priority"]["urgency"] for q in res["quizzes"]],
+            ["urgent", "due_soon", "upcoming", "completed", "expired"],
+        )
+
+    def test_compute_quiz_priority_for_devoir_deadlines(self):
+        now_dt = datetime(2026, 12, 22, 10, 0, tzinfo=timezone.utc)
+        urgent = compute_quiz_priority(
+            {"assessment_type": "devoir", "deadline_at": "2026-12-22T18:00:00Z"},
+            {"state": "open"},
+            now_dt,
+        )
+        due_soon = compute_quiz_priority(
+            {"assessment_type": "devoir", "deadline_at": "2026-12-24T12:00:00Z"},
+            {"state": "open"},
+            now_dt,
+        )
+        later = compute_quiz_priority(
+            {"assessment_type": "devoir", "deadline_at": "2026-12-30T12:00:00Z"},
+            {"state": "open"},
+            now_dt,
+        )
+        self.assertEqual((urgent["tier"], urgent["urgency"]), (0, "urgent"))
+        self.assertEqual((due_soon["tier"], due_soon["urgency"]), (0, "due_soon"))
+        self.assertEqual((later["tier"], later["urgency"]), (1, "upcoming"))
