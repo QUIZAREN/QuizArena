@@ -220,6 +220,13 @@ export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
 
   let quiz: QuizRow;
   if (input.quizId) {
+    const { data: existingQuiz, error: existingErr } = await supabase
+      .from("quizzes")
+      .select("points_per_question_default")
+      .eq("id", input.quizId)
+      .single();
+    if (existingErr) throw existingErr;
+
     const { data, error } = await supabase
       .from("quizzes")
       .update(payload)
@@ -228,6 +235,14 @@ export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
       .single();
     if (error) throw error;
     quiz = data;
+
+    if (existingQuiz.points_per_question_default !== payload.points_per_question_default) {
+      const { error: syncPointsErr } = await supabase
+        .from("quiz_questions")
+        .update({ points: payload.points_per_question_default })
+        .eq("quiz_id", quiz.id);
+      if (syncPointsErr) throw syncPointsErr;
+    }
   } else {
     const { data, error } = await supabase
       .from("quizzes")
@@ -303,6 +318,18 @@ export async function attachQuestionToQuiz(input: {
     position: input.position,
     points: Math.max(1, Math.floor(input.points)),
   });
+  if (error) throw error;
+}
+
+export async function updateQuizQuestionPoints(
+  quizQuestionId: string,
+  points: number,
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase
+    .from("quiz_questions")
+    .update({ points: Math.max(1, Math.floor(points)) })
+    .eq("id", quizQuestionId);
   if (error) throw error;
 }
 

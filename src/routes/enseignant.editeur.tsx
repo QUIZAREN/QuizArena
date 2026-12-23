@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2, Plus, Trash2 } from "lucide-react";
@@ -26,6 +26,7 @@ import {
   listTeacherQuizzes,
   publishQuiz,
   removeQuestionFromQuiz,
+  updateQuizQuestionPoints,
 } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
 import { DIFFICULTY_LABELS } from "@/lib/domain/assessment";
@@ -78,6 +79,7 @@ function Editeur() {
   });
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingQuizQuestionId, setEditingQuizQuestionId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [choices, setChoices] = useState<string[]>(["", "", "", ""]);
   const [correctIdx, setCorrectIdx] = useState(0);
@@ -85,8 +87,16 @@ function Editeur() {
   const [difficulty, setDifficulty] = useState<QuestionDifficulty>("moyen");
   const [explanation, setExplanation] = useState("");
 
+  useEffect(() => {
+    const defaultPoints = detailQuery.data?.quiz.points_per_question_default;
+    if (!editingId && typeof defaultPoints === "number" && defaultPoints > 0) {
+      setPoints(String(defaultPoints));
+    }
+  }, [detailQuery.data?.quiz.points_per_question_default, editingId]);
+
   const resetForm = () => {
     setEditingId(null);
+    setEditingQuizQuestionId(null);
     setPrompt("");
     setChoices(["", "", "", ""]);
     setCorrectIdx(0);
@@ -115,15 +125,19 @@ function Editeur() {
       }
 
       if (editingId) {
+        const nextPoints = Math.max(1, Math.floor(Number(points) || 1));
         await updateQuestionWithChoices({
           questionId: editingId,
           prompt,
           subject: detailQuery.data.quiz.subject,
           difficulty,
-          points: Number(points) || 1,
+          points: nextPoints,
           explanation: explanation || null,
           choices: cleaned,
         });
+        if (editingQuizQuestionId) {
+          await updateQuizQuestionPoints(editingQuizQuestionId, nextPoints);
+        }
       } else {
         const created = await createQuestionWithChoices({
           teacherId: profile.id,
@@ -429,11 +443,12 @@ function Editeur() {
                       className="min-w-0 flex-1 cursor-pointer text-left"
                       onClick={() => {
                         setEditingId(q.id);
+                        setEditingQuizQuestionId(q.quiz_question_id);
                         setPrompt(q.prompt);
                         setChoices(q.choices.map((c) => c.label));
                         const cIdx = q.choices.findIndex((c) => c.is_correct);
                         setCorrectIdx(cIdx >= 0 ? cIdx : 0);
-                        setPoints(String(q.points));
+                        setPoints(String(q.quiz_points));
                         setDifficulty(q.difficulty);
                         setExplanation(q.explanation ?? "");
                       }}
