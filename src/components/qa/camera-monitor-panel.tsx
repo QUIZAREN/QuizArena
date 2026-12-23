@@ -9,10 +9,12 @@ import type { FaceDetectionStatus } from "@/hooks/use-face-detection";
 interface CameraMonitorPanelProps {
   videoRef: RefObject<HTMLVideoElement | null>;
   status: CameraMonitorStatus;
+  framesAvailable?: boolean;
   error: string | null;
   isRequesting: boolean;
   onRequestCamera: () => void;
   faceStatus?: FaceDetectionStatus;
+  detectionError?: string | null;
   compact?: boolean;
 }
 
@@ -31,12 +33,16 @@ const faceStatusToneMap: Record<FaceDetectionStatus, "success" | "warning" | "ne
 export function CameraMonitorPanel({
   videoRef,
   status,
+  framesAvailable = true,
   error,
   isRequesting,
   onRequestCamera,
   faceStatus,
+  detectionError,
   compact = false,
 }: CameraMonitorPanelProps) {
+  const showFramesWarning = status === "Active" && !framesAvailable;
+
   return (
     <Panel
       {...(compact ? { className: "p-4" } : {})}
@@ -45,19 +51,33 @@ export function CameraMonitorPanel({
     >
       <div className="space-y-3">
         {status === "Active" ? (
-          <div className="overflow-hidden rounded-[10px] border bg-black/90">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              aria-label="Flux vidéo SmartGuard"
-              className={
-                compact
-                  ? "aspect-video w-full object-cover"
-                  : "aspect-video w-full max-h-56 object-cover"
-              }
-            />
+          <div className="space-y-2">
+            <div className="overflow-hidden rounded-[10px] border bg-black">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                aria-label="Flux vidéo SmartGuard"
+                className={
+                  compact
+                    ? "block min-h-[140px] aspect-video w-full object-cover"
+                    : "block min-h-[180px] aspect-video w-full max-h-56 object-cover"
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">Flux vidéo</span>
+              <StatusBadge tone={framesAvailable ? "success" : "warning"}>
+                {framesAvailable ? "Images vidéo disponibles" : "Aucune image vidéo utilisable"}
+              </StatusBadge>
+            </div>
+            {showFramesWarning ? (
+              <p className="text-xs text-warning-text">
+                {error ??
+                  "Caméra active, mais aucune image vidéo utilisable n’est reçue (vérifiez le cache ou la lecture)."}
+              </p>
+            ) : null}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed bg-muted/40 px-4 py-5 text-center">
@@ -87,9 +107,14 @@ export function CameraMonitorPanel({
         )}
 
         {faceStatus ? (
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">Détection visage</span>
-            <StatusBadge tone={faceStatusToneMap[faceStatus]}>{faceStatus}</StatusBadge>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">Détection visage</span>
+              <StatusBadge tone={faceStatusToneMap[faceStatus]}>{faceStatus}</StatusBadge>
+            </div>
+            {detectionError ? (
+              <p className="text-xs text-muted-foreground">{detectionError}</p>
+            ) : null}
           </div>
         ) : null}
 

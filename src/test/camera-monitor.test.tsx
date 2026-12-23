@@ -4,16 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CameraMonitorPanel } from "@/components/qa/camera-monitor-panel";
 import { useCameraMonitor } from "@/hooks/use-camera-monitor";
 
-function createMockStream() {
+function createMockStream(options?: { live?: boolean; muted?: boolean }) {
   const stop = vi.fn();
   const track = {
     kind: "video",
-    readyState: "live",
+    readyState: options?.live === false ? "ended" : "live",
+    muted: options?.muted ?? false,
     stop,
   } as unknown as MediaStreamTrack;
 
   const stream = {
     getTracks: () => [track],
+    getVideoTracks: () => [track],
   } as unknown as MediaStream;
 
   return { stream, track, stop };
@@ -25,6 +27,7 @@ function CameraHarness({ enabled, autoStart = false }: { enabled: boolean; autoS
     <CameraMonitorPanel
       videoRef={camera.videoRef}
       status={camera.status}
+      framesAvailable={camera.framesAvailable}
       error={camera.error}
       isRequesting={camera.isRequesting}
       onRequestCamera={() => void camera.requestCamera()}
@@ -141,5 +144,49 @@ describe("SmartGuard Camera Monitor", () => {
 
     unmount();
     expect(second.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes camera active with no usable frames vs usable video frames after play()", async () => {
+    const { stream } = createMockStream();
+    getUserMediaMock.mockResolvedValue(stream);
+
+    render(<CameraHarness enabled autoStart />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Active")).toBeInTheDocument();
+    });
+
+    // In JSDOM, video starts with readyState=0 / videoWidth=0 -> no usable frames yet
+    expect(screen.getByText("Aucune image vidéo utilisable")).toBeInTheDocument();
+
+    const video = screen.getByLabelText("Flux vidéo SmartGuard") as HTMLVideoElement;
+    const playSpy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(video, "play", { configurable: true, value: playSpy });
+    Object.defineProperty(video, "readyState", { configurable: true, value: 2 });
+    Object.defineProperty(video, "videoWidth", { configurable: true, value: 640 });
+    Object.defineProperty(video, "videoHeight", { configurable: true, value: 480 });
+    Object.defineProperty(video, "paused", { configurable: true, value: false });
+
+    await act(async () => {
+      video.dispatchEvent(new Event("loadedmetadata"));
+      video.dispatchEvent(new Event("playing"));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Images vidéo disponibles")).toBeInTheDocument();
+    });
+  });
+
+  it("rejects streams with no live video tracks gracefully", async () => {
+    const { stream, stop } = createMockStream({ live: false });
+    getUserMediaMock.mockResolvedValue(stream);
+
+    render(<CameraHarness enabled autoStart />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Disabled")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/aucun flux vidéo actif/i)).toBeInTheDocument();
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });

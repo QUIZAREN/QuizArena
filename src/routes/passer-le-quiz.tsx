@@ -205,6 +205,7 @@ function PasserLeQuizRunner() {
   const {
     videoRef: cameraVideoRef,
     status: cameraStatus,
+    framesAvailable: cameraFramesAvailable,
     error: cameraError,
     isRequesting: cameraRequesting,
     requestCamera,
@@ -214,8 +215,9 @@ function PasserLeQuizRunner() {
     autoStart: true,
   });
 
-  const { faceStatus } = useFaceDetection({
-    enabled: isCameraMonitorActive && cameraStatus === "Active",
+  const { faceStatus, detectionError } = useFaceDetection({
+    enabled: isCameraMonitorActive && cameraStatus === "Active" && cameraFramesAvailable,
+    framesAvailable: cameraFramesAvailable,
     videoRef: cameraVideoRef,
     onFaceAbsent: () => {
       toast.warning("SmartGuard : aucun visage détecté devant la caméra.");
@@ -737,9 +739,11 @@ function PasserLeQuizRunner() {
                 compact
                 videoRef={cameraVideoRef}
                 status={cameraStatus}
+                framesAvailable={cameraFramesAvailable}
                 error={cameraError}
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
+                detectionError={detectionError}
                 onRequestCamera={() => void requestCamera()}
               />
             </aside>
@@ -792,9 +796,11 @@ function PasserLeQuizRunner() {
                 compact
                 videoRef={cameraVideoRef}
                 status={cameraStatus}
+                framesAvailable={cameraFramesAvailable}
                 error={cameraError}
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
+                detectionError={detectionError}
                 onRequestCamera={() => void requestCamera()}
               />
             </div>
@@ -984,9 +990,11 @@ function PasserLeQuizRunner() {
                 compact
                 videoRef={cameraVideoRef}
                 status={cameraStatus}
+                framesAvailable={cameraFramesAvailable}
                 error={cameraError}
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
+                detectionError={detectionError}
                 onRequestCamera={() => void requestCamera()}
               />
             ) : null}

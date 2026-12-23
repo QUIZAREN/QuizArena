@@ -11,6 +11,11 @@ import {
 
 function FaceHarness({
   enabled,
+  framesAvailable = true,
+  videoReadyState = 2,
+  videoWidth = 640,
+  videoHeight = 480,
+  videoPaused = false,
   gracePeriodMs = 3000,
   cooldownMs = 15000,
   detectionIntervalMs = 500,
@@ -18,6 +23,11 @@ function FaceHarness({
   onFaceAbsent,
 }: {
   enabled: boolean;
+  framesAvailable?: boolean;
+  videoReadyState?: number;
+  videoWidth?: number;
+  videoHeight?: number;
+  videoPaused?: boolean;
   gracePeriodMs?: number;
   cooldownMs?: number;
   detectionIntervalMs?: number;
@@ -25,11 +35,16 @@ function FaceHarness({
   onFaceAbsent?: (ev: FaceAbsentEvent) => void;
 }) {
   const detectorVideoRef = useRef<HTMLVideoElement | null>({
-    readyState: 2,
+    readyState: videoReadyState,
+    videoWidth,
+    videoHeight,
+    paused: videoPaused,
+    ended: false,
   } as unknown as HTMLVideoElement);
   const panelVideoRef = useRef<HTMLVideoElement | null>(null);
   const { faceStatus, faceAbsentEvents } = useFaceDetection({
     enabled,
+    framesAvailable,
     videoRef: detectorVideoRef,
     gracePeriodMs,
     cooldownMs,
@@ -43,6 +58,7 @@ function FaceHarness({
       <CameraMonitorPanel
         videoRef={panelVideoRef}
         status={enabled ? "Active" : "Disabled"}
+        framesAvailable={framesAvailable}
         error={null}
         isRequesting={false}
         faceStatus={faceStatus}
@@ -228,5 +244,39 @@ describe("SmartGuard Face Detection", () => {
 
     unmountFn();
     expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it("never reports No face detected when usable video frames are unavailable", async () => {
+    const close = vi.fn();
+    const detectForVideo = vi.fn().mockReturnValue({ faceLandmarks: [] });
+    const onFaceAbsent = vi.fn();
+
+    await act(async () => {
+      render(
+        <FaceHarness
+          enabled
+          framesAvailable={false}
+          videoWidth={0}
+          videoHeight={0}
+          gracePeriodMs={1000}
+          detectionIntervalMs={500}
+          createDetector={async () => ({ detectForVideo, close })}
+          onFaceAbsent={onFaceAbsent}
+        />,
+      );
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(detectForVideo).not.toHaveBeenCalled();
+    expect(onFaceAbsent).not.toHaveBeenCalled();
+    expect(screen.getByText("Detection unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("No face detected")).not.toBeInTheDocument();
   });
 });

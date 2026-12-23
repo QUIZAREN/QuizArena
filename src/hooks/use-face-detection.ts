@@ -15,6 +15,7 @@ export interface FaceLandmarkerInstance {
 
 export interface UseFaceDetectionOptions {
   enabled: boolean;
+  framesAvailable?: boolean;
   videoRef: RefObject<HTMLVideoElement | null>;
   gracePeriodMs?: number;
   cooldownMs?: number;
@@ -25,12 +26,24 @@ export interface UseFaceDetectionOptions {
 
 export interface UseFaceDetectionResult {
   faceStatus: FaceDetectionStatus;
+  detectionError: string | null;
   faceAbsentEvents: FaceAbsentEvent[];
 }
 
 const MEDIAPIPE_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
 const FACE_LANDMARKER_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+
+function isVideoFeedUsable(videoEl: HTMLVideoElement | null, framesAvailable: boolean): boolean {
+  if (!framesAvailable || !videoEl) return false;
+  return (
+    videoEl.readyState >= 2 &&
+    videoEl.videoWidth > 0 &&
+    videoEl.videoHeight > 0 &&
+    !videoEl.paused &&
+    !videoEl.ended
+  );
+}
 
 async function defaultCreateDetector(): Promise<FaceLandmarkerInstance> {
   const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
@@ -46,6 +59,7 @@ async function defaultCreateDetector(): Promise<FaceLandmarkerInstance> {
 
 export function useFaceDetection({
   enabled,
+  framesAvailable = true,
   videoRef,
   gracePeriodMs = 3000,
   cooldownMs = 15000,
@@ -54,6 +68,7 @@ export function useFaceDetection({
   createDetector = defaultCreateDetector,
 }: UseFaceDetectionOptions): UseFaceDetectionResult {
   const [faceStatus, setFaceStatus] = useState<FaceDetectionStatus>("Detection unavailable");
+  const [detectionError, setDetectionError] = useState<string | null>(null);
   const [faceAbsentEvents, setFaceAbsentEvents] = useState<FaceAbsentEvent[]>([]);
 
   const onFaceAbsentRef = useRef(onFaceAbsent);
@@ -61,6 +76,9 @@ export function useFaceDetection({
 
   const createDetectorRef = useRef(createDetector);
   createDetectorRef.current = createDetector;
+
+  const framesAvailableRef = useRef(framesAvailable);
+  framesAvailableRef.current = framesAvailable;
 
   const absenceStartRef = useRef<number | null>(null);
   const lastEventAtRef = useRef<number | null>(null);
@@ -70,6 +88,7 @@ export function useFaceDetection({
     if (!enabled) {
       absenceStartRef.current = null;
       setFaceStatus("Detection unavailable");
+      setDetectionError(null);
       return undefined;
     }
 
@@ -97,15 +116,22 @@ export function useFaceDetection({
     const runDetectionTick = () => {
       if (cancelled || !detector) return;
       const videoEl = videoRef.current;
-      if (!videoEl || videoEl.readyState < 2) return;
+
+      // Never report "No face detected" when usable video frames are unavailable
+      if (!isVideoFeedUsable(videoEl, framesAvailableRef.current)) {
+        absenceStartRef.current = null;
+        setFaceStatus("Detection unavailable");
+        return;
+      }
 
       try {
         const now = Date.now();
         const perfNow = Math.max(lastVideoTimestampRef.current + 1, Math.round(performance.now()));
         lastVideoTimestampRef.current = perfNow;
 
-        const result = detector.detectForVideo(videoEl, perfNow);
+        const result = detector.detectForVideo(videoEl!, perfNow);
         const hasFace = Array.isArray(result.faceLandmarks) && result.faceLandmarks.length > 0;
+        setDetectionError(null);
 
         if (hasFace) {
           absenceStartRef.current = null;
@@ -134,8 +160,10 @@ export function useFaceDetection({
         };
         setFaceAbsentEvents((prev) => [...prev, event]);
         onFaceAbsentRef.current?.(event);
-      } catch {
+      } catch (err) {
+        absenceStartRef.current = null;
         setFaceStatus("Detection unavailable");
+        setDetectionError(err instanceof Error ? err.message : "Erreur d’analyse vidéo MediaPipe.");
       }
     };
 
@@ -151,12 +179,18 @@ export function useFaceDetection({
           return;
         }
         detector = instance;
+        setDetectionError(null);
         runDetectionTick();
         intervalId = window.setInterval(runDetectionTick, detectionIntervalMs);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
           setFaceStatus("Detection unavailable");
+          setDetectionError(
+            err instanceof Error
+              ? err.message
+              : "Impossible de charger le modèle MediaPipe Face Landmarker.",
+          );
         }
       });
 
@@ -165,6 +199,7 @@ export function useFaceDetection({
 
   return {
     faceStatus,
+    detectionError,
     faceAbsentEvents,
   };
 }

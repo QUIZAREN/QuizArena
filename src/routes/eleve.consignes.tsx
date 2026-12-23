@@ -12,7 +12,7 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/qa/kit";
-import { useCameraMonitor } from "@/hooks/use-camera-monitor";
+import { clearStagedCameraHandoff, useCameraMonitor } from "@/hooks/use-camera-monitor";
 import { startOrResumeAttempt } from "@/lib/api/attempts";
 import { listStudentQuizzes } from "@/lib/api/quizzes";
 import {
@@ -69,7 +69,10 @@ function Consignes() {
         search: { quizId: payload.quiz.id, attemptId: payload.attempt.id },
       });
     },
-    onError: (err) => toast.error(formatError(err)),
+    onError: (err) => {
+      clearStagedCameraHandoff();
+      toast.error(formatError(err));
+    },
   });
 
   if (!quizId) {
@@ -211,13 +214,14 @@ function Consignes() {
                 !av.canStartOrResume || startMutation.isPending || cameraMonitor.isRequesting
               }
               onClick={async () => {
-                if (
-                  isSmartGuardRequired(quiz.assessment_type) &&
-                  cameraMonitor.status === "Disabled"
-                ) {
-                  await cameraMonitor.requestCamera();
+                if (isSmartGuardRequired(quiz.assessment_type)) {
+                  if (cameraMonitor.status !== "Active") {
+                    await cameraMonitor.requestCamera();
+                  }
+                  cameraMonitor.handoffStream();
+                } else {
+                  cameraMonitor.stopCamera();
                 }
-                cameraMonitor.stopCamera();
                 startMutation.mutate(quiz.id);
               }}
             >
@@ -244,6 +248,7 @@ function Consignes() {
               compact
               videoRef={cameraMonitor.videoRef}
               status={cameraMonitor.status}
+              framesAvailable={cameraMonitor.framesAvailable}
               error={cameraMonitor.error}
               isRequesting={cameraMonitor.isRequesting}
               onRequestCamera={() => void cameraMonitor.requestCamera()}
