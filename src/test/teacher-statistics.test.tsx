@@ -12,6 +12,7 @@ import {
   buildClassComparisonSeries,
   buildQuizComparisonSeries,
   buildScoreEvolutionSeries,
+  computeMaxGradeOutOfTwenty,
   filterResultsByPeriod,
 } from "@/components/qa/stats-ui";
 import type { TeacherResultRow } from "@/lib/api/analytics";
@@ -108,6 +109,7 @@ function makeResult(overrides: Partial<TeacherResultRow>): TeacherResultRow {
     quiz_title: "Quiz Algèbre",
     subject: "Mathématiques",
     assessment_type: "devoir",
+    passing_score_percent: 50,
     student_id: "s-1",
     student_name: "Lina",
     student_grade: "5e",
@@ -193,6 +195,23 @@ describe("Statistics Dashboard aggregations & animated UI", () => {
       submittedCount: 2,
     });
 
+    // Respects per-quiz passing_score_percent (e.g. 70% threshold -> 60% does not pass)
+    const strictRows = [
+      makeResult({
+        attempt_id: "s1",
+        quiz_id: "q-strict",
+        score_percent: 60,
+        passing_score_percent: 70,
+      }),
+      makeResult({
+        attempt_id: "s2",
+        quiz_id: "q-strict",
+        score_percent: 75,
+        passing_score_percent: 70,
+      }),
+    ];
+    expect(buildQuizComparisonSeries(strictRows)[0]?.passRate).toBe(50);
+
     const classes: ClassWithMembers[] = [
       {
         id: "c1",
@@ -254,5 +273,31 @@ describe("Statistics Dashboard aggregations & animated UI", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "30 jours" }));
     expect(onPeriodChange).toHaveBeenCalledWith("30d");
+  });
+
+  it("computes Note maximale (/20) from submitted graded attempts only, excluding expired/ungraded", () => {
+    const rows = [
+      makeResult({ attempt_id: "a1", quiz_id: "q1", status: "submitted", score_percent: 70 }),
+      makeResult({ attempt_id: "a2", quiz_id: "q1", status: "submitted", score_percent: 55 }),
+      makeResult({
+        attempt_id: "a3",
+        quiz_id: "q1",
+        status: "expired",
+        score_percent: 100,
+      }),
+      makeResult({
+        attempt_id: "a4",
+        quiz_id: "q1",
+        status: "submitted",
+        score_percent: null,
+      }),
+      makeResult({ attempt_id: "a5", quiz_id: "q2", status: "submitted", score_percent: 95 }),
+    ];
+
+    expect(computeMaxGradeOutOfTwenty(rows, "q1")).toEqual({
+      maxScorePercent: 70,
+      maxGrade20: 14,
+    });
+    expect(computeMaxGradeOutOfTwenty(rows, "q-empty")).toBeNull();
   });
 });

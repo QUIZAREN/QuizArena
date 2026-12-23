@@ -376,7 +376,7 @@ export function buildQuizComparisonSeries(
     if (r.status !== "submitted" || r.score_percent === null) continue;
     const cur = byQuiz.get(r.quiz_id) ?? { title: r.quiz_title, sum: 0, passed: 0, count: 0 };
     cur.sum += r.score_percent;
-    if (r.score_percent >= 50) cur.passed += 1;
+    if (r.score_percent >= r.passing_score_percent) cur.passed += 1;
     cur.count += 1;
     byQuiz.set(r.quiz_id, cur);
   }
@@ -412,7 +412,7 @@ export function buildClassComparisonSeries(
     if (clsRows.length === 0) continue;
 
     const sum = clsRows.reduce((acc, r) => acc + (r.score_percent ?? 0), 0);
-    const passed = clsRows.filter((r) => (r.score_percent ?? 0) >= 50).length;
+    const passed = clsRows.filter((r) => (r.score_percent ?? 0) >= r.passing_score_percent).length;
     out.push({
       classId: cls.id,
       name: cls.name,
@@ -423,4 +423,20 @@ export function buildClassComparisonSeries(
   }
 
   return out.sort((a, b) => b.average - a.average);
+}
+
+export function computeMaxGradeOutOfTwenty(
+  rows: readonly TeacherResultRow[],
+  quizId: string,
+): { maxScorePercent: number; maxGrade20: number } | null {
+  const graded = rows.filter(
+    (r) => r.quiz_id === quizId && r.status === "submitted" && r.score_percent !== null,
+  );
+  if (graded.length === 0) return null;
+
+  const maxScorePercent = Math.max(...graded.map((r) => r.score_percent ?? 0));
+  return {
+    maxScorePercent,
+    maxGrade20: percentToOutOfTwenty(maxScorePercent),
+  };
 }

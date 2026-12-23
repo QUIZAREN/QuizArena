@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Award, CheckCircle2, TrendingUp } from "lucide-react";
 
-import { PageHeader, Panel, SelectField } from "@/components/qa/kit";
+import { PageHeader, Panel } from "@/components/qa/kit";
 import { QuizComparisonChart, QuizDistributionChart } from "@/components/qa/stats-charts";
 import {
   AnimatedProgressBar,
@@ -12,9 +12,18 @@ import {
   StatsKpiCard,
   StatsSkeletonGrid,
   buildQuizComparisonSeries,
+  computeMaxGradeOutOfTwenty,
   filterResultsByPeriod,
   type StatsPeriod,
 } from "@/components/qa/stats-ui";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { getQuizAnalytics, listTeacherResults } from "@/lib/api/analytics";
 import { listTeacherQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -33,7 +42,7 @@ export const Route = createFileRoute("/enseignant/analyses")({
 
 function Analyses() {
   const { profile } = useAuth();
-  const [selectedTitle, setSelectedTitle] = useState("");
+  const [selectedQuizId, setSelectedQuizId] = useState("");
   const [period, setPeriod] = useState<StatsPeriod>("all");
 
   const quizzesQuery = useQuery({
@@ -43,7 +52,8 @@ function Analyses() {
   });
 
   const quizzes = quizzesQuery.data ?? [];
-  const selectedQuiz = quizzes.find((q) => q.title === selectedTitle) ?? quizzes[0] ?? null;
+  const defaultQuiz = quizzes.find((q) => q.submitted_count > 0) ?? quizzes[0] ?? null;
+  const selectedQuiz = quizzes.find((q) => q.id === selectedQuizId) ?? defaultQuiz;
 
   const analyticsQuery = useQuery({
     queryKey: ["teacher", "analytics", selectedQuiz?.id],
@@ -60,6 +70,9 @@ function Analyses() {
   const periodResults = filterResultsByPeriod(resultsQuery.data ?? [], period);
   const quizComparison = buildQuizComparisonSeries(periodResults);
   const data = analyticsQuery.data;
+  const maxGrade = selectedQuiz
+    ? computeMaxGradeOutOfTwenty(resultsQuery.data ?? [], selectedQuiz.id)
+    : null;
 
   return (
     <>
@@ -75,17 +88,20 @@ function Analyses() {
         />
       ) : (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="w-full max-w-md">
-              <SelectField
-                id="quiz-analytics"
-                label="Quiz analysé"
-                value={selectedQuiz?.title ?? ""}
-                onValueChange={setSelectedTitle}
-                options={quizzes.map((q) => q.title)}
-              />
-            </div>
-            <PeriodFilterPills value={period} onChange={setPeriod} />
+          <div className="w-full max-w-md space-y-1.5">
+            <Label htmlFor="quiz-analytics">Quiz analysé (vos quiz uniquement)</Label>
+            <Select value={selectedQuiz?.id ?? ""} onValueChange={setSelectedQuizId}>
+              <SelectTrigger id="quiz-analytics" className="h-10 rounded-[9px] bg-card text-[15px]">
+                <SelectValue placeholder="Sélectionner un quiz" />
+              </SelectTrigger>
+              <SelectContent>
+                {quizzes.map((q) => (
+                  <SelectItem key={q.id} value={q.id}>
+                    {q.title} ({q.submitted_count} copie{q.submitted_count > 1 ? "s" : ""})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {analyticsQuery.isLoading ? (
@@ -124,24 +140,38 @@ function Analyses() {
                   delayMs={60}
                 />
                 <StatsKpiCard
-                  label="Taux de réussite"
-                  numericValue={data.submitted_count > 0 ? data.pass_rate : null}
-                  suffix=" %"
-                  value="—"
+                  label="Note maximale"
+                  value={maxGrade ? `${maxGrade.maxGrade20} / 20` : "—"}
                   icon={Award}
                   tone="success"
-                  hint="Selon le seuil du quiz"
+                  trendLabel={maxGrade ? `${maxGrade.maxScorePercent} %` : undefined}
+                  hint={
+                    maxGrade
+                      ? "Meilleure note parmi les copies remises"
+                      : "Aucune copie corrigée disponible"
+                  }
                   delayMs={120}
                 />
               </div>
 
               <div className="grid gap-5 lg:grid-cols-2">
                 <Panel title="Répartition des notes (/20)" className="qa-fade-up qa-card-hover">
-                  <QuizDistributionChart data={data.distribution} />
+                  {data.submitted_count === 0 ? (
+                    <p className="py-10 text-center text-sm text-muted-foreground">
+                      Aucun élève n’a encore remis cette épreuve.
+                    </p>
+                  ) : (
+                    <QuizDistributionChart data={data.distribution} />
+                  )}
                 </Panel>
 
                 <Panel title="Questions les plus difficiles" className="qa-fade-up qa-card-hover">
-                  {data.question_stats.length === 0 ? (
+                  {data.submitted_count === 0 ? (
+                    <p className="py-10 text-center text-sm text-muted-foreground">
+                      Aucune copie remise : les taux d’erreurs apparaîtront après les premières
+                      soumissions.
+                    </p>
+                  ) : data.question_stats.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Aucune question associée.</p>
                   ) : (
                     <ul className="space-y-4">
@@ -168,6 +198,7 @@ function Analyses() {
               <Panel
                 title="Progression de la classe par évaluation"
                 className="qa-fade-up qa-card-hover"
+                action={<PeriodFilterPills value={period} onChange={setPeriod} />}
               >
                 {quizComparison.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
