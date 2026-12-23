@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, StatusBadge } from "@/components/qa/kit";
 import type { CameraMonitorStatus } from "@/hooks/use-camera-monitor";
 import type { FaceDetectionStatus } from "@/hooks/use-face-detection";
+import type { AttentionStatus } from "@/lib/smartguard-attention";
 
 interface CameraMonitorPanelProps {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -14,6 +15,7 @@ interface CameraMonitorPanelProps {
   isRequesting: boolean;
   onRequestCamera: () => void;
   faceStatus?: FaceDetectionStatus;
+  attentionStatus?: AttentionStatus;
   detectionError?: string | null;
   compact?: boolean;
 }
@@ -30,6 +32,12 @@ const faceStatusToneMap: Record<FaceDetectionStatus, "success" | "warning" | "ne
   "Detection unavailable": "neutral",
 };
 
+const attentionToneMap: Record<AttentionStatus, "success" | "warning" | "neutral"> = {
+  Focused: "success",
+  "Looking away": "warning",
+  Unavailable: "neutral",
+};
+
 export function CameraMonitorPanel({
   videoRef,
   status,
@@ -38,6 +46,7 @@ export function CameraMonitorPanel({
   isRequesting,
   onRequestCamera,
   faceStatus,
+  attentionStatus,
   detectionError,
   compact = false,
 }: CameraMonitorPanelProps) {
@@ -107,11 +116,19 @@ export function CameraMonitorPanel({
         )}
 
         {faceStatus ? (
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-muted-foreground">Détection visage</span>
               <StatusBadge tone={faceStatusToneMap[faceStatus]}>{faceStatus}</StatusBadge>
             </div>
+            {attentionStatus ? (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">Attention / Regard</span>
+                <StatusBadge tone={attentionToneMap[attentionStatus]}>
+                  {attentionStatus}
+                </StatusBadge>
+              </div>
+            ) : null}
             {detectionError ? (
               <p className="text-xs text-muted-foreground">{detectionError}</p>
             ) : null}

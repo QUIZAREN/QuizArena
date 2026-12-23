@@ -215,12 +215,19 @@ function PasserLeQuizRunner() {
     autoStart: true,
   });
 
-  const { faceStatus, detectionError } = useFaceDetection({
+  const { faceStatus, attentionStatus, detectionError } = useFaceDetection({
     enabled: isCameraMonitorActive && cameraStatus === "Active" && cameraFramesAvailable,
     framesAvailable: cameraFramesAvailable,
     videoRef: cameraVideoRef,
     onFaceAbsent: () => {
       toast.warning("SmartGuard : aucun visage détecté devant la caméra.");
+    },
+    onAttentionAlert: (event) => {
+      toast.warning(
+        event.type === "head_turned"
+          ? "SmartGuard : orientation de la tête détournée détectée."
+          : "SmartGuard : regard détourné de l’écran détecté.",
+      );
     },
   });
 
@@ -743,6 +750,7 @@ function PasserLeQuizRunner() {
                 error={cameraError}
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
+                attentionStatus={attentionStatus}
                 detectionError={detectionError}
                 onRequestCamera={() => void requestCamera()}
               />
@@ -800,6 +808,7 @@ function PasserLeQuizRunner() {
                 error={cameraError}
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
+                attentionStatus={attentionStatus}
                 detectionError={detectionError}
                 onRequestCamera={() => void requestCamera()}
               />
@@ -994,6 +1003,7 @@ function PasserLeQuizRunner() {
                 error={cameraError}
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
+                attentionStatus={attentionStatus}
                 detectionError={detectionError}
                 onRequestCamera={() => void requestCamera()}
               />

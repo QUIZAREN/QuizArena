@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
+import {
+  analyzeAttentionFromLandmarks,
+  type AttentionStatus,
+  type AttentionThresholds,
+  type GazeDirection,
+  type HeadOrientation,
+  type NormalizedLandmark,
+} from "@/lib/smartguard-attention";
+
 export type FaceDetectionStatus = "Face detected" | "No face detected" | "Detection unavailable";
 
 export interface FaceAbsentEvent {
@@ -8,26 +17,44 @@ export interface FaceAbsentEvent {
   absenceDurationMs: number;
 }
 
+export interface AttentionAlertEvent {
+  type: "head_turned" | "gaze_away";
+  headOrientation: HeadOrientation;
+  gazeDirection: GazeDirection;
+  timestamp: number;
+  durationMs: number;
+}
+
 export interface FaceLandmarkerInstance {
-  detectForVideo: (video: HTMLVideoElement, timestampMs: number) => { faceLandmarks?: unknown[][] };
+  detectForVideo: (
+    video: HTMLVideoElement,
+    timestampMs: number,
+  ) => { faceLandmarks?: NormalizedLandmark[][] };
   close: () => void;
 }
 
-export interface UseFaceDetectionOptions {
+export interface UseFaceDetectionOptions extends AttentionThresholds {
   enabled: boolean;
   framesAvailable?: boolean;
   videoRef: RefObject<HTMLVideoElement | null>;
   gracePeriodMs?: number;
   cooldownMs?: number;
+  attentionPersistenceMs?: number;
+  attentionCooldownMs?: number;
   detectionIntervalMs?: number;
   onFaceAbsent?: (event: FaceAbsentEvent) => void;
+  onAttentionAlert?: (event: AttentionAlertEvent) => void;
   createDetector?: () => Promise<FaceLandmarkerInstance>;
 }
 
 export interface UseFaceDetectionResult {
   faceStatus: FaceDetectionStatus;
+  headOrientation: HeadOrientation;
+  gazeDirection: GazeDirection;
+  attentionStatus: AttentionStatus;
   detectionError: string | null;
   faceAbsentEvents: FaceAbsentEvent[];
+  attentionEvents: AttentionAlertEvent[];
 }
 
 const MEDIAPIPE_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm";
@@ -63,16 +90,29 @@ export function useFaceDetection({
   videoRef,
   gracePeriodMs = 3000,
   cooldownMs = 15000,
+  attentionPersistenceMs = 2500,
+  attentionCooldownMs = 15000,
   detectionIntervalMs = 500,
+  headYawThreshold,
+  headPitchThreshold,
+  gazeThreshold,
   onFaceAbsent,
+  onAttentionAlert,
   createDetector = defaultCreateDetector,
 }: UseFaceDetectionOptions): UseFaceDetectionResult {
   const [faceStatus, setFaceStatus] = useState<FaceDetectionStatus>("Detection unavailable");
+  const [headOrientation, setHeadOrientation] = useState<HeadOrientation>("unavailable");
+  const [gazeDirection, setGazeDirection] = useState<GazeDirection>("unavailable");
+  const [attentionStatus, setAttentionStatus] = useState<AttentionStatus>("Unavailable");
   const [detectionError, setDetectionError] = useState<string | null>(null);
   const [faceAbsentEvents, setFaceAbsentEvents] = useState<FaceAbsentEvent[]>([]);
+  const [attentionEvents, setAttentionEvents] = useState<AttentionAlertEvent[]>([]);
 
   const onFaceAbsentRef = useRef(onFaceAbsent);
   onFaceAbsentRef.current = onFaceAbsent;
+
+  const onAttentionAlertRef = useRef(onAttentionAlert);
+  onAttentionAlertRef.current = onAttentionAlert;
 
   const createDetectorRef = useRef(createDetector);
   createDetectorRef.current = createDetector;
@@ -80,14 +120,31 @@ export function useFaceDetection({
   const framesAvailableRef = useRef(framesAvailable);
   framesAvailableRef.current = framesAvailable;
 
+  const thresholdsRef = useRef<AttentionThresholds>({});
+  thresholdsRef.current = {
+    ...(headYawThreshold !== undefined ? { headYawThreshold } : {}),
+    ...(headPitchThreshold !== undefined ? { headPitchThreshold } : {}),
+    ...(gazeThreshold !== undefined ? { gazeThreshold } : {}),
+  };
+
   const absenceStartRef = useRef<number | null>(null);
   const lastEventAtRef = useRef<number | null>(null);
+  const awayStartRef = useRef<number | null>(null);
+  const lastAttentionEventAtRef = useRef<number | null>(null);
   const lastVideoTimestampRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!enabled) {
+    const resetUnavailableState = () => {
       absenceStartRef.current = null;
+      awayStartRef.current = null;
       setFaceStatus("Detection unavailable");
+      setHeadOrientation("unavailable");
+      setGazeDirection("unavailable");
+      setAttentionStatus("Unavailable");
+    };
+
+    if (!enabled) {
+      resetUnavailableState();
       setDetectionError(null);
       return undefined;
     }
@@ -103,6 +160,7 @@ export function useFaceDetection({
         intervalId = null;
       }
       absenceStartRef.current = null;
+      awayStartRef.current = null;
       if (detector) {
         try {
           detector.close();
@@ -117,10 +175,9 @@ export function useFaceDetection({
       if (cancelled || !detector) return;
       const videoEl = videoRef.current;
 
-      // Never report "No face detected" when usable video frames are unavailable
+      // Never report "No face detected" or attention alerts when usable video frames are unavailable
       if (!isVideoFeedUsable(videoEl, framesAvailableRef.current)) {
-        absenceStartRef.current = null;
-        setFaceStatus("Detection unavailable");
+        resetUnavailableState();
         return;
       }
 
@@ -130,16 +187,57 @@ export function useFaceDetection({
         lastVideoTimestampRef.current = perfNow;
 
         const result = detector.detectForVideo(videoEl!, perfNow);
-        const hasFace = Array.isArray(result.faceLandmarks) && result.faceLandmarks.length > 0;
+        const landmarks = Array.isArray(result.faceLandmarks) ? result.faceLandmarks[0] : undefined;
+        const hasFace = Boolean(landmarks && landmarks.length > 0);
         setDetectionError(null);
 
         if (hasFace) {
           absenceStartRef.current = null;
           setFaceStatus("Face detected");
+
+          const attention = analyzeAttentionFromLandmarks(landmarks, thresholdsRef.current);
+          setHeadOrientation(attention.headOrientation);
+          setGazeDirection(attention.gazeDirection);
+          setAttentionStatus(attention.attentionStatus);
+
+          if (!attention.isLookingAway || !attention.reason) {
+            awayStartRef.current = null;
+            return;
+          }
+
+          if (awayStartRef.current === null) {
+            awayStartRef.current = now;
+            return;
+          }
+
+          const durationMs = now - awayStartRef.current;
+          if (durationMs < attentionPersistenceMs) return;
+
+          const attentionCooldownReady =
+            lastAttentionEventAtRef.current === null ||
+            now - lastAttentionEventAtRef.current >= attentionCooldownMs;
+          if (!attentionCooldownReady) return;
+
+          lastAttentionEventAtRef.current = now;
+          const attentionEvent: AttentionAlertEvent = {
+            type: attention.reason,
+            headOrientation: attention.headOrientation,
+            gazeDirection: attention.gazeDirection,
+            timestamp: now,
+            durationMs,
+          };
+          setAttentionEvents((prev) => [...prev, attentionEvent]);
+          onAttentionAlertRef.current?.(attentionEvent);
           return;
         }
 
+        // No face detected: reset attention tracking so missing face never triggers head/gaze alerts
+        awayStartRef.current = null;
+        setHeadOrientation("unavailable");
+        setGazeDirection("unavailable");
+        setAttentionStatus("Unavailable");
         setFaceStatus("No face detected");
+
         if (absenceStartRef.current === null) {
           absenceStartRef.current = now;
           return;
@@ -161,8 +259,7 @@ export function useFaceDetection({
         setFaceAbsentEvents((prev) => [...prev, event]);
         onFaceAbsentRef.current?.(event);
       } catch (err) {
-        absenceStartRef.current = null;
-        setFaceStatus("Detection unavailable");
+        resetUnavailableState();
         setDetectionError(err instanceof Error ? err.message : "Erreur d’analyse vidéo MediaPipe.");
       }
     };
@@ -185,7 +282,7 @@ export function useFaceDetection({
       })
       .catch((err) => {
         if (!cancelled) {
-          setFaceStatus("Detection unavailable");
+          resetUnavailableState();
           setDetectionError(
             err instanceof Error
               ? err.message
@@ -195,11 +292,23 @@ export function useFaceDetection({
       });
 
     return cleanup;
-  }, [enabled, videoRef, gracePeriodMs, cooldownMs, detectionIntervalMs]);
+  }, [
+    enabled,
+    videoRef,
+    gracePeriodMs,
+    cooldownMs,
+    attentionPersistenceMs,
+    attentionCooldownMs,
+    detectionIntervalMs,
+  ]);
 
   return {
     faceStatus,
+    headOrientation,
+    gazeDirection,
+    attentionStatus,
     detectionError,
     faceAbsentEvents,
+    attentionEvents,
   };
 }
