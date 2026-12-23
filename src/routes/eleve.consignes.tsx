@@ -4,6 +4,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { CameraMonitorPanel } from "@/components/qa/camera-monitor-panel";
 import {
   AssessmentTypeBadge,
   PageHeader,
@@ -11,9 +12,11 @@ import {
   StatusBadge,
   statusTone,
 } from "@/components/qa/kit";
+import { useCameraMonitor } from "@/hooks/use-camera-monitor";
 import { startOrResumeAttempt } from "@/lib/api/attempts";
 import { listStudentQuizzes } from "@/lib/api/quizzes";
 import {
+  isSmartGuardRequired,
   resolveStudentQuizAvailability,
   TEST_COUNTDOWN_SECONDS,
   TEST_EARLY_OPEN_MINUTES,
@@ -47,6 +50,10 @@ function Consignes() {
     formatStatus,
     formatError,
   } = useI18n();
+  const cameraMonitor = useCameraMonitor({
+    enabled: Boolean(quizId),
+    autoStart: false,
+  });
 
   const quizzesQuery = useQuery({
     queryKey: ["student", "quizzes"],
@@ -188,35 +195,61 @@ function Consignes() {
             </p>
           ) : null}
         </Panel>
-        <Panel className="h-fit">
-          <dl className="divide-y">
-            {facts.map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between gap-3 py-3 first:pt-0">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="text-right font-semibold">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <Button
-            className="mt-4 w-full"
-            disabled={!av.canStartOrResume || startMutation.isPending}
-            onClick={() => startMutation.mutate(quiz.id)}
-          >
-            {startMutation.isPending ? <Loader2 className="animate-spin" /> : null}
-            {av.state === "in_progress"
-              ? dict.instructions.resumeBtn
-              : av.state === "waiting_room"
-                ? dict.instructions.waitingBtn
-                : av.state === "live"
-                  ? dict.instructions.liveBtn
-                  : av.canStartOrResume
-                    ? dict.instructions.startBtn
-                    : formatStatus(av.label)}
-          </Button>
-          <Button asChild variant="outline" className="mt-2 w-full">
-            <Link to="/eleve/quiz">← {dict.instructions.backToQuizzes}</Link>
-          </Button>
-        </Panel>
+        <div className="space-y-4">
+          <Panel className="h-fit">
+            <dl className="divide-y">
+              {facts.map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between gap-3 py-3 first:pt-0">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="text-right font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <Button
+              className="mt-4 w-full"
+              disabled={
+                !av.canStartOrResume || startMutation.isPending || cameraMonitor.isRequesting
+              }
+              onClick={async () => {
+                if (
+                  isSmartGuardRequired(quiz.assessment_type) &&
+                  cameraMonitor.status === "Disabled"
+                ) {
+                  await cameraMonitor.requestCamera();
+                }
+                cameraMonitor.stopCamera();
+                startMutation.mutate(quiz.id);
+              }}
+            >
+              {startMutation.isPending || cameraMonitor.isRequesting ? (
+                <Loader2 className="animate-spin" />
+              ) : null}
+              {av.state === "in_progress"
+                ? dict.instructions.resumeBtn
+                : av.state === "waiting_room"
+                  ? dict.instructions.waitingBtn
+                  : av.state === "live"
+                    ? dict.instructions.liveBtn
+                    : av.canStartOrResume
+                      ? dict.instructions.startBtn
+                      : formatStatus(av.label)}
+            </Button>
+            <Button asChild variant="outline" className="mt-2 w-full">
+              <Link to="/eleve/quiz">← {dict.instructions.backToQuizzes}</Link>
+            </Button>
+          </Panel>
+
+          {isSmartGuardRequired(quiz.assessment_type) ? (
+            <CameraMonitorPanel
+              compact
+              videoRef={cameraMonitor.videoRef}
+              status={cameraMonitor.status}
+              error={cameraMonitor.error}
+              isRequesting={cameraMonitor.isRequesting}
+              onRequestCamera={() => void cameraMonitor.requestCamera()}
+            />
+          ) : null}
+        </div>
       </div>
     </>
   );

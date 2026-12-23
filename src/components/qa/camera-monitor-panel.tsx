@@ -1,0 +1,86 @@
+import type { RefObject } from "react";
+import { Camera, CameraOff, Loader2, ShieldAlert } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Panel, StatusBadge } from "@/components/qa/kit";
+import type { CameraMonitorStatus } from "@/hooks/use-camera-monitor";
+
+interface CameraMonitorPanelProps {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  status: CameraMonitorStatus;
+  error: string | null;
+  isRequesting: boolean;
+  onRequestCamera: () => void;
+  compact?: boolean;
+}
+
+const statusToneMap: Record<CameraMonitorStatus, "success" | "neutral" | "danger"> = {
+  Active: "success",
+  Disabled: "neutral",
+  "Permission denied": "danger",
+};
+
+export function CameraMonitorPanel({
+  videoRef,
+  status,
+  error,
+  isRequesting,
+  onRequestCamera,
+  compact = false,
+}: CameraMonitorPanelProps) {
+  return (
+    <Panel
+      {...(compact ? { className: "p-4" } : {})}
+      title="SmartGuard — Caméra"
+      action={<StatusBadge tone={statusToneMap[status]}>{status}</StatusBadge>}
+    >
+      <div className="space-y-3">
+        {status === "Active" ? (
+          <div className="overflow-hidden rounded-[10px] border bg-black/90">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              aria-label="Flux vidéo SmartGuard"
+              className={
+                compact
+                  ? "aspect-video w-full object-cover"
+                  : "aspect-video w-full max-h-56 object-cover"
+              }
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed bg-muted/40 px-4 py-5 text-center">
+            {status === "Permission denied" ? (
+              <ShieldAlert className="size-6 text-danger-text" aria-hidden="true" />
+            ) : (
+              <CameraOff className="size-6 text-muted-foreground" aria-hidden="true" />
+            )}
+            <p className="text-sm text-muted-foreground">
+              {error ?? "La caméra est actuellement désactivée."}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isRequesting}
+              onClick={onRequestCamera}
+            >
+              {isRequesting ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Camera className="size-4" />
+              )}
+              {status === "Permission denied" ? "Réessayer l’accès caméra" : "Activer la caméra"}
+            </Button>
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">
+          Flux vidéo local uniquement : aucune image ni vidéo n’est enregistrée ou envoyée.
+        </p>
+      </div>
+    </Panel>
+  );
+}

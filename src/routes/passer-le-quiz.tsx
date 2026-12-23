@@ -12,7 +12,9 @@ import {
 } from "@/components/qa/attempt-answer-review";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CameraMonitorPanel } from "@/components/qa/camera-monitor-panel";
 import { AssessmentTypeBadge, Panel, ProgressBar, Ring, StatusBadge } from "@/components/qa/kit";
+import { useCameraMonitor } from "@/hooks/use-camera-monitor";
 import { useSmartGuard } from "@/hooks/use-smartguard";
 import {
   getAttemptCorrection,
@@ -193,6 +195,24 @@ function PasserLeQuizRunner() {
     quizStage: stage,
   });
 
+  const isCameraMonitorActive =
+    state !== null &&
+    isSmartGuardRequired(state.quiz.assessment_type) &&
+    state.attempt.status === "in_progress" &&
+    stage !== "done";
+
+  const {
+    videoRef: cameraVideoRef,
+    status: cameraStatus,
+    error: cameraError,
+    isRequesting: cameraRequesting,
+    requestCamera,
+    stopCamera,
+  } = useCameraMonitor({
+    enabled: isCameraMonitorActive,
+    autoStart: true,
+  });
+
   // Persist SmartGuard events idempotently (neutral metadata only, zero clipboard/answers/passwords)
   useEffect(() => {
     if (!state || !isSmartGuardRequired(state.quiz.assessment_type)) return;
@@ -357,6 +377,7 @@ function PasserLeQuizRunner() {
     setSubmitting(true);
     try {
       const updated = await submitAttempt(state.attempt.id);
+      stopCamera();
       applyServerState(updated);
       if (updated.attempt.status === "expired") {
         toast.error("Temps écoulé : la tentative a expiré sans être notée.");
@@ -636,69 +657,83 @@ function PasserLeQuizRunner() {
           </div>
         </header>
 
-        <main ref={quizAreaRef} className="mx-auto max-w-[900px] px-4 py-6 md:px-10 md:py-8">
+        <main ref={quizAreaRef} className="mx-auto max-w-[1100px] px-4 py-6 md:px-10 md:py-8">
           {smartGuardWarning}
           <ProgressBar
             value={((activeIdx + 1) / Math.max(1, state.quiz.question_count)) * 100}
             label="Avancement du test"
           />
-          {!question ? (
-            <Panel className="mt-6 text-center">
-              <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
-              <p className="mt-2 text-sm text-muted-foreground">
-                Synchronisation de la question active…
-              </p>
-            </Panel>
-          ) : (
-            <section className="mt-6 rounded-[14px] border bg-card p-6 md:p-8">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Question {activeIdx + 1} sur {state.quiz.question_count}
-                </p>
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <ShieldCheck className="size-3.5" /> Synchronisé serveur
-                </span>
-              </div>
-              <h1 className="mt-2 text-[22px] leading-snug font-semibold tracking-tight">
-                {question.prompt}
-              </h1>
-              <div className="mt-6 space-y-3" role="radiogroup" aria-label="Réponses">
-                {question.choices.map((c, k) => {
-                  const selected = answers[question.id] === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => void handleSelectAnswer(question.id, c.id)}
-                      className={cn(
-                        "flex w-full cursor-pointer items-center gap-3 rounded-[9px] border px-4 py-3 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/35 focus-visible:outline-hidden",
-                        selected ? "border-primary bg-primary-soft" : "bg-card hover:bg-muted",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
-                          selected
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted text-foreground",
-                        )}
-                      >
-                        {letters[k]}
-                      </span>
-                      <span className="font-medium">{c.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-5 text-sm text-muted-foreground">
-                Passage automatique à la question suivante à la fin du décompte. Aucune navigation
-                manuelle n’est autorisée.
-                {savingQuestionId === question.id ? " Enregistrement…" : ""}
-              </p>
-            </section>
-          )}
+          <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div>
+              {!question ? (
+                <Panel className="text-center">
+                  <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Synchronisation de la question active…
+                  </p>
+                </Panel>
+              ) : (
+                <section className="rounded-[14px] border bg-card p-6 md:p-8">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      Question {activeIdx + 1} sur {state.quiz.question_count}
+                    </p>
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <ShieldCheck className="size-3.5" /> Synchronisé serveur
+                    </span>
+                  </div>
+                  <h1 className="mt-2 text-[22px] leading-snug font-semibold tracking-tight">
+                    {question.prompt}
+                  </h1>
+                  <div className="mt-6 space-y-3" role="radiogroup" aria-label="Réponses">
+                    {question.choices.map((c, k) => {
+                      const selected = answers[question.id] === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => void handleSelectAnswer(question.id, c.id)}
+                          className={cn(
+                            "flex w-full cursor-pointer items-center gap-3 rounded-[9px] border px-4 py-3 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/35 focus-visible:outline-hidden",
+                            selected ? "border-primary bg-primary-soft" : "bg-card hover:bg-muted",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+                              selected
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-foreground",
+                            )}
+                          >
+                            {letters[k]}
+                          </span>
+                          <span className="font-medium">{c.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-5 text-sm text-muted-foreground">
+                    Passage automatique à la question suivante à la fin du décompte. Aucune
+                    navigation manuelle n’est autorisée.
+                    {savingQuestionId === question.id ? " Enregistrement…" : ""}
+                  </p>
+                </section>
+              )}
+            </div>
+            <aside className="h-fit space-y-4">
+              <CameraMonitorPanel
+                compact
+                videoRef={cameraVideoRef}
+                status={cameraStatus}
+                error={cameraError}
+                isRequesting={cameraRequesting}
+                onRequestCamera={() => void requestCamera()}
+              />
+            </aside>
+          </div>
         </main>
       </div>
     );
@@ -741,6 +776,18 @@ function PasserLeQuizRunner() {
           </div>
           <p className="mt-1 text-muted-foreground">{state.quiz.title}</p>
           <div className="mt-4">{smartGuardWarning}</div>
+          {isDevoir ? (
+            <div className="mt-4">
+              <CameraMonitorPanel
+                compact
+                videoRef={cameraVideoRef}
+                status={cameraStatus}
+                error={cameraError}
+                isRequesting={cameraRequesting}
+                onRequestCamera={() => void requestCamera()}
+              />
+            </div>
+          ) : null}
           <div className="mt-4 grid grid-cols-2 gap-4">
             <div className="rounded-[9px] border p-4">
               <p className="text-sm text-muted-foreground">Répondues</p>
@@ -886,38 +933,50 @@ function PasserLeQuizRunner() {
             </div>
           </div>
 
-          <aside className="h-fit rounded-[14px] border bg-card p-6">
-            <h2 className="text-base font-semibold">Questions</h2>
-            <div className="mt-4 grid grid-cols-5 gap-2">
-              {questions.map((q, k) => {
-                const done = answers[q.id] !== undefined;
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    aria-label={`Question ${k + 1}${done ? ", répondue" : ""}`}
-                    aria-current={k === index ? "true" : undefined}
-                    onClick={() => setIndex(k)}
-                    className={cn(
-                      "h-10 cursor-pointer rounded-[9px] border text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/35 focus-visible:outline-hidden",
-                      done
-                        ? "border-foreground bg-foreground text-background"
-                        : "bg-card hover:bg-muted",
-                      k === index && "ring-2 ring-primary ring-offset-2 ring-offset-card",
-                    )}
-                  >
-                    {k + 1}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-4 text-sm text-muted-foreground">
-              {answered} sur {total} répondues
-            </p>
-            {isDevoir ? (
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheck className="size-3.5" /> SmartGuard actif
+          <aside className="h-fit space-y-4">
+            <div className="rounded-[14px] border bg-card p-6">
+              <h2 className="text-base font-semibold">Questions</h2>
+              <div className="mt-4 grid grid-cols-5 gap-2">
+                {questions.map((q, k) => {
+                  const done = answers[q.id] !== undefined;
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      aria-label={`Question ${k + 1}${done ? ", répondue" : ""}`}
+                      aria-current={k === index ? "true" : undefined}
+                      onClick={() => setIndex(k)}
+                      className={cn(
+                        "h-10 cursor-pointer rounded-[9px] border text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/35 focus-visible:outline-hidden",
+                        done
+                          ? "border-foreground bg-foreground text-background"
+                          : "bg-card hover:bg-muted",
+                        k === index && "ring-2 ring-primary ring-offset-2 ring-offset-card",
+                      )}
+                    >
+                      {k + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-4 text-sm text-muted-foreground">
+                {answered} sur {total} répondues
               </p>
+              {isDevoir ? (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="size-3.5" /> SmartGuard actif
+                </p>
+              ) : null}
+            </div>
+            {isDevoir ? (
+              <CameraMonitorPanel
+                compact
+                videoRef={cameraVideoRef}
+                status={cameraStatus}
+                error={cameraError}
+                isRequesting={cameraRequesting}
+                onRequestCamera={() => void requestCamera()}
+              />
             ) : null}
           </aside>
         </div>
