@@ -911,3 +911,204 @@ class StudentDomainHelpersTests(APITestCase):
             [("Anglais", 40, True), ("SVT", 82, False)],
         )
         self.assertEqual([r["quiz_id"] for r in res.data["suggested_revisions"]], ["rev-eng"])
+
+
+@override_settings(
+    SUPABASE_URL="https://test.supabase.co",
+    SUPABASE_ANON_KEY="sb_publishable_test_key",
+    SUPABASE_REQUEST_TIMEOUT=5,
+    GEMINI_API_KEY="test-gemini-key",
+    GEMINI_MODEL="gemini-2.5-flash",
+)
+class StudentPdfQuizApiTests(APITestCase):
+    """End-to-end & isolation tests for Gemini student PDF quiz endpoints."""
+
+    OTHER_STUDENT_ID = "99999999-9999-9999-9999-999999999999"
+
+    def _minimal_pdf_bytes(self) -> bytes:
+        # Valid minimal 1-page PDF containing readable course text
+        return (
+            b"%PDF-1.4\n"
+            b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+            b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+            b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
+            b"4 0 obj << /Length 74 >> stream\n"
+            b"BT /F1 12 Tf 20 80 Td (Photosynthesis converts sunlight into chemical energy in plants.) Tj ET\n"
+            b"endstream endobj\n"
+            b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+            b"xref\n0 6\n"
+            b"0000000000 65535 f \n"
+            b"0000000009 00000 n \n"
+            b"0000000058 00000 n \n"
+            b"0000000115 00000 n \n"
+            b"0000000241 00000 n \n"
+            b"0000000365 00000 n \n"
+            b"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n435\n%%EOF\n"
+        )
+
+    def _mock_auth(self, user_id: str):
+        def select_fn(table, token, *, params=None):
+            if table == "profiles":
+                return [{**BASE_PROFILE, "id": user_id}]
+            return []
+
+        return (
+            patch("student.supabase_client.SupabaseClient.verify_user_token", return_value={"id": user_id, "email": "eleve@ecole.fr"}),
+            patch("student.supabase_client.SupabaseClient.select", side_effect=select_fn),
+        )
+
+    @patch("student.pdf_service.requests.post")
+    def test_full_pdf_workflow_and_strict_student_isolation(self, mock_gemini_post):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        mock_gemini_post.return_value = _mock_response(
+            200,
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": (
+                                        '[{"prompt":"What does photosynthesis convert sunlight into?",'
+                                        '"question_type":"mcq",'
+                                        '"options":["Chemical energy","Sound energy","Kinetic energy","Nuclear energy"],'
+                                        '"correct_index":0,'
+                                        '"explanation":"Plants store solar energy as chemical energy.",'
+                                        '"difficulty":"facile",'
+                                        '"source_reference":"Page 1"},'
+                                        '{"prompt":"Photosynthesis occurs in plants.",'
+                                        '"question_type":"true_false",'
+                                        '"options":["True","False"],'
+                                        '"correct_index":0,'
+                                        '"explanation":"Plants perform photosynthesis using chlorophyll.",'
+                                        '"difficulty":"facile",'
+                                        '"source_reference":"Page 1"},'
+                                        '{"prompt":"Which organism is mentioned?",'
+                                        '"question_type":"mcq",'
+                                        '"options":["Plants","Bacteria","Fungi","Algae"],'
+                                        '"correct_index":0,'
+                                        '"explanation":"The text explicitly refers to plants.",'
+                                        '"difficulty":"moyen",'
+                                        '"source_reference":"Page 1"}]'
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+        p1, p2 = self._mock_auth(STUDENT_ID)
+        with p1, p2:
+            pdf_file = SimpleUploadedFile(
+                "photosynthesis.pdf", self._minimal_pdf_bytes(), content_type="application/pdf"
+            )
+            gen = self.client.post(
+                "/api/student/pdf-quizzes/generate/",
+                {
+                    "file": pdf_file,
+                    "subject": "Biology",
+                    "question_count": 3,
+                    "difficulty": "facile",
+                    "question_style": "mixed",
+                    "language": "en",
+                },
+                format="multipart",
+                **_auth_header(),
+            )
+            self.assertEqual(gen.status_code, status.HTTP_201_CREATED)
+            # Confirm API key passed via header, never in URL query string
+            call_args, call_kwargs = mock_gemini_post.call_args
+            self.assertNotIn("key=", call_args[0])
+            self.assertEqual(call_kwargs["headers"]["x-goog-api-key"], "test-gemini-key")
+
+            quiz = gen.data["quiz"]
+            quiz_id = quiz["id"]
+            self.assertEqual(len(quiz["questions"]), 3)
+            # Preview MUST NOT expose correct answers or explanations
+            self.assertNotIn("is_correct", str(quiz["questions"]))
+            self.assertNotIn("explanation", str(quiz["questions"]))
+
+            # Start attempt
+            start = self.client.post(f"/api/student/pdf-quizzes/{quiz_id}/attempts/", **_auth_header())
+            self.assertEqual(start.status_code, status.HTTP_200_OK)
+            attempt_id = start.data["attempt"]["id"]
+            self.assertIsNone(start.data["correction"])
+
+            # Answer Q1 correctly (index 0) and Q2 incorrectly (index 1), leave Q3 blank
+            q1, q2 = start.data["questions"][0], start.data["questions"][1]
+            s1 = self.client.put(
+                f"/api/student/pdf-attempts/{attempt_id}/answers/",
+                {"question_id": q1["id"], "choice_id": q1["choices"][0]["id"]},
+                format="json",
+                **_auth_header(),
+            )
+            s2 = self.client.put(
+                f"/api/student/pdf-attempts/{attempt_id}/answers/",
+                {"question_id": q2["id"], "choice_id": q2["choices"][1]["id"]},
+                format="json",
+                **_auth_header(),
+            )
+            self.assertTrue(s1.data["saved"])
+            self.assertTrue(s2.data["saved"])
+
+            # Correction blocked before submit
+            pre_corr = self.client.get(
+                f"/api/student/pdf-attempts/{attempt_id}/correction/", **_auth_header()
+            )
+            self.assertEqual(pre_corr.status_code, status.HTTP_409_CONFLICT)
+
+            # Submit & grade strictly server-side
+            sub = self.client.post(
+                f"/api/student/pdf-attempts/{attempt_id}/submit/", **_auth_header()
+            )
+            self.assertEqual(sub.status_code, status.HTTP_200_OK)
+            self.assertEqual(sub.data["attempt"]["correct_count"], 1)
+            self.assertEqual(sub.data["attempt"]["incorrect_count"], 1)
+            self.assertEqual(sub.data["attempt"]["unanswered_count"], 1)
+            self.assertEqual(sub.data["attempt"]["earned_points"], 1)
+            self.assertEqual(sub.data["attempt"]["total_points"], 4)
+            self.assertEqual(sub.data["attempt"]["score_percent"], 25)
+            self.assertTrue(sub.data["correction"]["allowed"])
+            self.assertEqual(
+                sub.data["correction"]["items"][0]["source_reference"], "Page 1"
+            )
+
+        # Another student MUST NOT access, list, start, or delete the first student's quiz
+        p3, p4 = self._mock_auth(self.OTHER_STUDENT_ID)
+        with p3, p4:
+            other_list = self.client.get("/api/student/pdf-quizzes/", **_auth_header())
+            self.assertEqual(other_list.data["count"], 0)
+            self.assertEqual(
+                self.client.get(f"/api/student/pdf-quizzes/{quiz_id}/", **_auth_header()).status_code,
+                status.HTTP_404_NOT_FOUND,
+            )
+            self.assertEqual(
+                self.client.post(f"/api/student/pdf-quizzes/{quiz_id}/attempts/", **_auth_header()).status_code,
+                status.HTTP_404_NOT_FOUND,
+            )
+            self.assertEqual(
+                self.client.delete(f"/api/student/pdf-quizzes/{quiz_id}/", **_auth_header()).status_code,
+                status.HTTP_404_NOT_FOUND,
+            )
+            self.assertEqual(
+                self.client.get(f"/api/student/pdf-attempts/{attempt_id}/correction/", **_auth_header()).status_code,
+                status.HTTP_404_NOT_FOUND,
+            )
+
+    def test_rejects_invalid_non_pdf_file(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        p1, p2 = self._mock_auth(STUDENT_ID)
+        with p1, p2:
+            bad_file = SimpleUploadedFile("notes.txt", b"hello world", content_type="text/plain")
+            res = self.client.post(
+                "/api/student/pdf-quizzes/generate/",
+                {"file": bad_file, "language": "en"},
+                format="multipart",
+                **_auth_header(),
+            )
+            self.assertEqual(res.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+            self.assertEqual(res.data["code"], "invalid_pdf")

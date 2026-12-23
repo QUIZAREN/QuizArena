@@ -7,6 +7,13 @@ from student.views import (
     StudentDashboardView,
     StudentHistoryView,
     StudentLeaderboardView,
+    StudentPdfCorrectionView,
+    StudentPdfQuizDetailView,
+    StudentPdfQuizGenerateView,
+    StudentPdfQuizListView,
+    StudentPdfSaveAnswerView,
+    StudentPdfStartAttemptView,
+    StudentPdfSubmitAttemptView,
     StudentPerformancesView,
     StudentProfileView,
     StudentQuizListView,
@@ -63,4 +70,36 @@ urlpatterns = [
     path("history/", StudentHistoryView.as_view(), name="student-history"),
     path("performances/", StudentPerformancesView.as_view(), name="student-performances"),
     path("leaderboard/", StudentLeaderboardView.as_view(), name="student-leaderboard"),
+    # Personal Gemini PDF-generated practice quizzes (isolated per student)
+    path("pdf-quizzes/", StudentPdfQuizListView.as_view(), name="student-pdf-quiz-list"),
+    path(
+        "pdf-quizzes/generate/",
+        StudentPdfQuizGenerateView.as_view(),
+        name="student-pdf-quiz-generate",
+    ),
+    path(
+        "pdf-quizzes/<uuid:quiz_id>/",
+        StudentPdfQuizDetailView.as_view(),
+        name="student-pdf-quiz-detail",
+    ),
+    path(
+        "pdf-quizzes/<uuid:quiz_id>/attempts/",
+        StudentPdfStartAttemptView.as_view(),
+        name="student-pdf-start-attempt",
+    ),
+    path(
+        "pdf-attempts/<uuid:attempt_id>/answers/",
+        StudentPdfSaveAnswerView.as_view(),
+        name="student-pdf-save-answer",
+    ),
+    path(
+        "pdf-attempts/<uuid:attempt_id>/submit/",
+        StudentPdfSubmitAttemptView.as_view(),
+        name="student-pdf-submit-attempt",
+    ),
+    path(
+        "pdf-attempts/<uuid:attempt_id>/correction/",
+        StudentPdfCorrectionView.as_view(),
+        name="student-pdf-correction",
+    ),
 ]

@@ -61,3 +61,17 @@ class RecordSmartGuardEventSerializer(serializers.Serializer):
         attrs.setdefault("category", "behavioral" if is_behavioral else "preventive")
         attrs.setdefault("outcome", "detected" if is_behavioral else "blocked")
         return attrs
+
+
+class GeneratePdfQuizSerializer(serializers.Serializer):
+    file = serializers.FileField()
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    subject = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    question_count = serializers.IntegerField(min_value=3, max_value=15, required=False, default=5)
+    difficulty = serializers.ChoiceField(
+        choices=("facile", "moyen", "difficile"), required=False, default="moyen"
+    )
+    question_style = serializers.ChoiceField(
+        choices=("mixed", "mcq", "true_false"), required=False, default="mixed"
+    )
+    language = serializers.ChoiceField(choices=("fr", "en"), required=False, default="fr")

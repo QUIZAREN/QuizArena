@@ -7,7 +7,7 @@
  */
 
 import type { AssessmentType, AttemptStatus, QuizStatus } from "@/lib/supabase/database.types";
-import type { AttemptStatePayload } from "./attempts";
+import type { AttemptStatePayload, CorrectionPayload } from "./attempts";
 
 export type StudentQuizAvailabilityState =
   | "open"
@@ -185,6 +185,96 @@ async function studentRequest<T>(
   return (await res.text()) as unknown as T;
 }
 
+export type PdfQuestionType = "mcq" | "true_false";
+export type PdfQuestionStyle = "mixed" | "mcq" | "true_false";
+export type PdfDifficulty = "facile" | "moyen" | "difficile";
+
+export interface StudentPdfChoice {
+  id: string;
+  position: number;
+  label: string;
+}
+
+export interface StudentPdfQuestion {
+  id: string;
+  position: number;
+  prompt: string;
+  question_type: PdfQuestionType;
+  difficulty: PdfDifficulty;
+  points: number;
+  source_reference: string;
+  choices: StudentPdfChoice[];
+}
+
+export interface StudentPdfQuizSummary {
+  id: string;
+  title: string;
+  filename: string;
+  subject: string;
+  page_count: number;
+  is_scanned: boolean;
+  difficulty: PdfDifficulty;
+  language: "fr" | "en";
+  model_used: string;
+  question_count: number;
+  total_points: number;
+  created_at: string;
+  latest_attempt: {
+    id: string;
+    status: "in_progress" | "submitted";
+    score_percent: number | null;
+    earned_points: number | null;
+    total_points: number | null;
+    submitted_at: string | null;
+  } | null;
+}
+
+export interface StudentPdfQuizPreview extends StudentPdfQuizSummary {
+  questions: StudentPdfQuestion[];
+}
+
+export interface StudentPdfAttemptState {
+  server_now: string;
+  status: "in_progress" | "submitted";
+  attempt: {
+    id: string;
+    quiz_id: string;
+    status: "in_progress" | "submitted";
+    started_at: string;
+    submitted_at: string | null;
+    correct_count: number | null;
+    incorrect_count: number | null;
+    unanswered_count: number | null;
+    earned_points: number | null;
+    total_points: number | null;
+    score_percent: number | null;
+  };
+  quiz: StudentPdfQuizSummary;
+  questions: StudentPdfQuestion[];
+  answers: Record<string, string>;
+  correction:
+    | (CorrectionPayload & {
+        items: Array<
+          CorrectionPayload["items"][number] & {
+            question_type?: PdfQuestionType;
+            source_reference?: string;
+          }
+        >;
+      })
+    | null;
+}
+
+export interface GeneratePdfQuizParams {
+  file: File;
+  title?: string;
+  subject?: string;
+  questionCount: number;
+  difficulty: PdfDifficulty;
+  questionStyle: PdfQuestionStyle;
+  language: "fr" | "en";
+  onUploadProgress?: (percent: number) => void;
+}
+
 export const djangoStudentApi = {
   getDashboard: (accessToken: string) =>
     studentRequest<DjangoStudentDashboardResponse>("/api/student/dashboard/", accessToken),
@@ -199,5 +289,114 @@ export const djangoStudentApi = {
       `/api/student/quizzes/${encodeURIComponent(quizId)}/attempts/`,
       accessToken,
       { method: "POST" },
+    ),
+
+  // Personal Gemini PDF Quizzes (strictly isolated per authenticated student)
+  listPdfQuizzes: (accessToken: string) =>
+    studentRequest<{ count: number; quizzes: StudentPdfQuizSummary[] }>(
+      "/api/student/pdf-quizzes/",
+      accessToken,
+    ),
+
+  getPdfQuiz: (accessToken: string, quizId: string) =>
+    studentRequest<{ quiz: StudentPdfQuizPreview }>(
+      `/api/student/pdf-quizzes/${encodeURIComponent(quizId)}/`,
+      accessToken,
+    ),
+
+  deletePdfQuiz: (accessToken: string, quizId: string) =>
+    studentRequest<{ ok: boolean }>(
+      `/api/student/pdf-quizzes/${encodeURIComponent(quizId)}/`,
+      accessToken,
+      { method: "DELETE" },
+    ),
+
+  generatePdfQuiz: (accessToken: string, params: GeneratePdfQuizParams) =>
+    new Promise<{ quiz: StudentPdfQuizPreview }>((resolve, reject) => {
+      const formData = new FormData();
+      formData.append("file", params.file);
+      if (params.title?.trim()) formData.append("title", params.title.trim());
+      if (params.subject?.trim()) formData.append("subject", params.subject.trim());
+      formData.append("question_count", String(params.questionCount));
+      formData.append("difficulty", params.difficulty);
+      formData.append("question_style", params.questionStyle);
+      formData.append("language", params.language);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/student/pdf-quizzes/generate/");
+      xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && params.onUploadProgress) {
+          params.onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+        }
+      };
+
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText || "{}") as Record<string, unknown>;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(data as { quiz: StudentPdfQuizPreview });
+          } else {
+            const msg =
+              typeof data["error"] === "string"
+                ? data["error"]
+                : typeof data["detail"] === "string"
+                  ? data["detail"]
+                  : `Erreur HTTP ${xhr.status}`;
+            const code = typeof data["code"] === "string" ? data["code"] : undefined;
+            reject(new DjangoStudentApiError(msg, xhr.status, code));
+          }
+        } catch {
+          reject(new DjangoStudentApiError(`Erreur HTTP ${xhr.status}`, xhr.status));
+        }
+      };
+
+      xhr.onerror = () => {
+        reject(
+          new DjangoStudentApiError(
+            "API Django inaccessible. Vérifiez que le serveur backend est démarré (npm run backend).",
+            0,
+            "network_error",
+          ),
+        );
+      };
+
+      xhr.send(formData);
+    }),
+
+  startPdfAttempt: (accessToken: string, quizId: string) =>
+    studentRequest<StudentPdfAttemptState>(
+      `/api/student/pdf-quizzes/${encodeURIComponent(quizId)}/attempts/`,
+      accessToken,
+      { method: "POST" },
+    ),
+
+  savePdfAnswer: (
+    accessToken: string,
+    attemptId: string,
+    questionId: string,
+    choiceId: string | null,
+  ) =>
+    studentRequest<{ saved: boolean; server_now?: string }>(
+      `/api/student/pdf-attempts/${encodeURIComponent(attemptId)}/answers/`,
+      accessToken,
+      {
+        method: "PUT",
+        body: JSON.stringify({ question_id: questionId, choice_id: choiceId }),
+      },
+    ),
+
+  submitPdfAttempt: (accessToken: string, attemptId: string) =>
+    studentRequest<StudentPdfAttemptState>(
+      `/api/student/pdf-attempts/${encodeURIComponent(attemptId)}/submit/`,
+      accessToken,
+      { method: "POST" },
+    ),
+
+  getPdfCorrection: (accessToken: string, attemptId: string) =>
+    studentRequest<CorrectionPayload>(
+      `/api/student/pdf-attempts/${encodeURIComponent(attemptId)}/correction/`,
+      accessToken,
     ),
 };

@@ -120,6 +120,7 @@ SPECTACULAR_SETTINGS = {
 
 # Optional Gemini API key for enhanced PDF question generation (server-side only!)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 
 # Supabase configuration for the student API (anon/publishable key only — never service_role!)
 SUPABASE_URL = (
