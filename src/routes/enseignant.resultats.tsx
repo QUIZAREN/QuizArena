@@ -25,7 +25,10 @@ import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/enseignant/resultats")({
   head: () =>
-    seo("Accueil résultats", "Moyennes, taux de réussite et dernières copies remises ou expirées."),
+    seo(
+      "Tableau de bord des résultats",
+      "Moyennes, taux de réussite et dernières copies remises ou expirées.",
+    ),
   component: AccueilResultats,
 });
 
@@ -52,8 +55,18 @@ function AccueilResultats() {
   return (
     <>
       <PageHeader
-        title="Résultats et performance"
-        subtitle="Données calculées côté serveur à partir de vos évaluations."
+        title="Tableau de bord des résultats"
+        subtitle="Vue synthétique des résultats calculés côté serveur à partir de vos évaluations."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/enseignant/analyses">Analyses et progression</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link to="/enseignant/resultats-eleves">Résultats des élèves</Link>
+            </Button>
+          </div>
+        }
       />
 
       {resultsQuery.isLoading ? (

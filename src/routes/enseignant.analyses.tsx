@@ -4,17 +4,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 
 import { PageHeader, Panel, ProgressBar, SelectField, StatCard } from "@/components/qa/kit";
-import { getQuizAnalytics } from "@/lib/api/analytics";
+import { getQuizAnalytics, listTeacherResults } from "@/lib/api/analytics";
 import { listTeacherQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
+import { percentToOutOfTwenty } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/enseignant/analyses")({
   head: () =>
     seo(
-      "Analyses de la classe",
-      "Répartition des notes sur 20 et questions les plus difficiles par quiz.",
+      "Analyses et progression",
+      "Répartition des notes sur 20, questions difficiles et progression globale par évaluation.",
     ),
   component: Analyses,
 });
@@ -38,14 +39,35 @@ function Analyses() {
     enabled: Boolean(selectedQuiz?.id),
   });
 
+  const resultsQuery = useQuery({
+    queryKey: ["teacher", "results", profile?.id],
+    queryFn: () => listTeacherResults(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const byQuiz = new Map<string, { title: string; sum: number; count: number }>();
+  for (const r of resultsQuery.data ?? []) {
+    if (r.status !== "submitted" || r.score_percent === null) continue;
+    const cur = byQuiz.get(r.quiz_id) ?? { title: r.quiz_title, sum: 0, count: 0 };
+    cur.sum += r.score_percent;
+    cur.count += 1;
+    byQuiz.set(r.quiz_id, cur);
+  }
+  const quizProgression = Array.from(byQuiz.entries()).map(([id, info]) => ({
+    quiz_id: id,
+    title: info.title,
+    average: Math.round(info.sum / info.count),
+    count: info.count,
+  }));
+
   const data = analyticsQuery.data;
   const maxCount = Math.max(1, ...(data?.distribution.map((d) => d.count) ?? [1]));
 
   return (
     <>
       <PageHeader
-        title="Analyses de la classe"
-        subtitle="Répartition des notes (équivalent /20 : 0–9, 10–11, 12–13, 14–15, 16–20)."
+        title="Analyses et progression"
+        subtitle="Répartition des notes (/20 : 0–9, 10–11, 12–13, 14–15, 16–20), questions difficiles et progression par évaluation."
       />
       {quizzes.length === 0 ? (
         <Panel>
@@ -155,6 +177,33 @@ function Analyses() {
                   )}
                 </Panel>
               </div>
+
+              <Panel title="Progression de la classe par évaluation">
+                {quizProgression.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Aucune copie notée pour comparer la progression entre évaluations.
+                  </p>
+                ) : (
+                  <ul className="space-y-4">
+                    {quizProgression.map((qp) => (
+                      <li key={qp.quiz_id}>
+                        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                          <span className="min-w-0 font-medium">{qp.title}</span>
+                          <span className="shrink-0 text-muted-foreground tabular-nums">
+                            {qp.average} % ({percentToOutOfTwenty(qp.average)}/20) · {qp.count}{" "}
+                            copie
+                            {qp.count > 1 ? "s" : ""}
+                          </span>
+                        </div>
+                        <ProgressBar
+                          value={qp.average}
+                          label={`Moyenne de la classe : ${qp.title}`}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
             </>
           )}
         </div>

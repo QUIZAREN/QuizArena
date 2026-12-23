@@ -19,7 +19,8 @@ import { deliverFile, toCsv } from "@/lib/download";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/enseignant/export")({
-  head: () => seo("Export CSV", "Téléchargez les résultats réels d’un quiz au format CSV."),
+  head: () =>
+    seo("Export des résultats", "Téléchargez les résultats réels d’un quiz au format CSV."),
   component: ExportCsv,
 });
 
@@ -110,7 +111,7 @@ function ExportCsv() {
   return (
     <>
       <PageHeader
-        title="Export CSV"
+        title="Export des résultats"
         subtitle="Exportez les résultats réels pour votre tableur ou votre logiciel de notes."
       />
       {resultsQuery.isLoading ? (
