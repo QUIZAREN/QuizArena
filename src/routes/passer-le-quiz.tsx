@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { CameraMonitorPanel } from "@/components/qa/camera-monitor-panel";
 import { AssessmentTypeBadge, Panel, ProgressBar, Ring, StatusBadge } from "@/components/qa/kit";
 import { useCameraMonitor } from "@/hooks/use-camera-monitor";
+import { useFaceDetection } from "@/hooks/use-face-detection";
 import { useSmartGuard } from "@/hooks/use-smartguard";
 import {
   getAttemptCorrection,
@@ -211,6 +212,14 @@ function PasserLeQuizRunner() {
   } = useCameraMonitor({
     enabled: isCameraMonitorActive,
     autoStart: true,
+  });
+
+  const { faceStatus } = useFaceDetection({
+    enabled: isCameraMonitorActive && cameraStatus === "Active",
+    videoRef: cameraVideoRef,
+    onFaceAbsent: () => {
+      toast.warning("SmartGuard : aucun visage détecté devant la caméra.");
+    },
   });
 
   // Persist SmartGuard events idempotently (neutral metadata only, zero clipboard/answers/passwords)
@@ -730,6 +739,7 @@ function PasserLeQuizRunner() {
                 status={cameraStatus}
                 error={cameraError}
                 isRequesting={cameraRequesting}
+                faceStatus={faceStatus}
                 onRequestCamera={() => void requestCamera()}
               />
             </aside>
@@ -784,6 +794,7 @@ function PasserLeQuizRunner() {
                 status={cameraStatus}
                 error={cameraError}
                 isRequesting={cameraRequesting}
+                faceStatus={faceStatus}
                 onRequestCamera={() => void requestCamera()}
               />
             </div>
@@ -975,6 +986,7 @@ function PasserLeQuizRunner() {
                 status={cameraStatus}
                 error={cameraError}
                 isRequesting={cameraRequesting}
+                faceStatus={faceStatus}
                 onRequestCamera={() => void requestCamera()}
               />
             ) : null}

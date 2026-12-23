@@ -4,6 +4,7 @@ import { Camera, CameraOff, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel, StatusBadge } from "@/components/qa/kit";
 import type { CameraMonitorStatus } from "@/hooks/use-camera-monitor";
+import type { FaceDetectionStatus } from "@/hooks/use-face-detection";
 
 interface CameraMonitorPanelProps {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -11,6 +12,7 @@ interface CameraMonitorPanelProps {
   error: string | null;
   isRequesting: boolean;
   onRequestCamera: () => void;
+  faceStatus?: FaceDetectionStatus;
   compact?: boolean;
 }
 
@@ -20,12 +22,19 @@ const statusToneMap: Record<CameraMonitorStatus, "success" | "neutral" | "danger
   "Permission denied": "danger",
 };
 
+const faceStatusToneMap: Record<FaceDetectionStatus, "success" | "warning" | "neutral"> = {
+  "Face detected": "success",
+  "No face detected": "warning",
+  "Detection unavailable": "neutral",
+};
+
 export function CameraMonitorPanel({
   videoRef,
   status,
   error,
   isRequesting,
   onRequestCamera,
+  faceStatus,
   compact = false,
 }: CameraMonitorPanelProps) {
   return (
@@ -76,6 +85,13 @@ export function CameraMonitorPanel({
             </Button>
           </div>
         )}
+
+        {faceStatus ? (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">Détection visage</span>
+            <StatusBadge tone={faceStatusToneMap[faceStatus]}>{faceStatus}</StatusBadge>
+          </div>
+        ) : null}
 
         <p className="text-xs text-muted-foreground">
           Flux vidéo local uniquement : aucune image ni vidéo n’est enregistrée ou envoyée.
