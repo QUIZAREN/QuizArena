@@ -9,7 +9,6 @@ import {
   Download,
   FilePenLine,
   FileText,
-  GraduationCap,
   Home,
   Library,
   PieChart,
@@ -33,7 +32,6 @@ function TeacherLayout() {
       title: dict.nav.teacher.groupQuizzes,
       items: [
         { to: "/enseignant", label: dict.nav.teacher.home, icon: Home },
-        { to: "/enseignant/classes", label: dict.nav.teacher.classes, icon: GraduationCap },
         {
           to: "/enseignant/emploi-du-temps",
           label: dict.nav.teacher.timetable,

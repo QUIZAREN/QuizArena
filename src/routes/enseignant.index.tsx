@@ -26,9 +26,9 @@ function Accueil() {
       hint: dict.teacherDashboard.shortcutNewQuizHint,
     },
     {
-      to: "/enseignant/classes",
-      label: dict.teacherDashboard.shortcutClassesTitle,
-      hint: dict.teacherDashboard.shortcutClassesHint,
+      to: "/enseignant/editeur",
+      label: dict.nav.teacher.editor,
+      hint: dict.teacherDashboard.questionsHint,
     },
     {
       to: "/enseignant/importer",

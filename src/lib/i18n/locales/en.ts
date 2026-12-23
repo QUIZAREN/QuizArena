@@ -73,6 +73,7 @@ export const en = {
     admin: {
       group: "Administration",
       teachers: "Teacher Accounts",
+      classes: "Classes & Groups",
     },
   },
   types: {

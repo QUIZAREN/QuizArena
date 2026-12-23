@@ -75,6 +75,7 @@ export const fr: TranslationDict = {
     admin: {
       group: "Administration",
       teachers: "Comptes enseignants",
+      classes: "Classes et groupes",
     },
   },
   types: {

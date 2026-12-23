@@ -35,13 +35,20 @@ export type ProfileRow = {
 
 export type ClassRow = {
   id: string;
-  teacher_id: string;
+  teacher_id: string | null;
   name: string;
   grade_level: string | null;
   subject: string | null;
   description: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type ClassTeacherRow = {
+  id: string;
+  class_id: string;
+  teacher_id: string;
+  assigned_at: string;
 };
 
 export type ClassMemberRow = {
@@ -183,8 +190,24 @@ export type Database = {
       profiles: TableDef<ProfileRow>;
       classes: TableDef<
         ClassRow,
-        Omit<ClassRow, "id" | "created_at" | "updated_at"> &
-          Partial<Pick<ClassRow, "id" | "created_at" | "updated_at">>
+        Pick<ClassRow, "name"> &
+          Partial<
+            Pick<
+              ClassRow,
+              | "id"
+              | "teacher_id"
+              | "grade_level"
+              | "subject"
+              | "description"
+              | "created_at"
+              | "updated_at"
+            >
+          >
+      >;
+      class_teachers: TableDef<
+        ClassTeacherRow,
+        Pick<ClassTeacherRow, "class_id" | "teacher_id"> &
+          Partial<Pick<ClassTeacherRow, "id" | "assigned_at">>
       >;
       class_members: TableDef<
         ClassMemberRow,
