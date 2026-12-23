@@ -16,6 +16,7 @@ import { CameraMonitorPanel } from "@/components/qa/camera-monitor-panel";
 import { AssessmentTypeBadge, Panel, ProgressBar, Ring, StatusBadge } from "@/components/qa/kit";
 import { useCameraMonitor } from "@/hooks/use-camera-monitor";
 import { useFaceDetection } from "@/hooks/use-face-detection";
+import { useObjectDetection } from "@/hooks/use-object-detection";
 import { useSmartGuard } from "@/hooks/use-smartguard";
 import {
   getAttemptCorrection,
@@ -228,6 +229,15 @@ function PasserLeQuizRunner() {
           ? "SmartGuard : orientation de la tête détournée détectée."
           : "SmartGuard : regard détourné de l’écran détecté.",
       );
+    },
+  });
+
+  const { objectStatus, detectedObject, objectDetectionError } = useObjectDetection({
+    enabled: isCameraMonitorActive && cameraStatus === "Active" && cameraFramesAvailable,
+    framesAvailable: cameraFramesAvailable,
+    videoRef: cameraVideoRef,
+    onObjectDetected: (event) => {
+      toast.warning(`SmartGuard : objet détecté (${event.object.label}).`);
     },
   });
 
@@ -751,7 +761,9 @@ function PasserLeQuizRunner() {
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
                 attentionStatus={attentionStatus}
-                detectionError={detectionError}
+                objectStatus={objectStatus}
+                detectedObject={detectedObject}
+                detectionError={detectionError ?? objectDetectionError}
                 onRequestCamera={() => void requestCamera()}
               />
             </aside>
@@ -809,7 +821,9 @@ function PasserLeQuizRunner() {
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
                 attentionStatus={attentionStatus}
-                detectionError={detectionError}
+                objectStatus={objectStatus}
+                detectedObject={detectedObject}
+                detectionError={detectionError ?? objectDetectionError}
                 onRequestCamera={() => void requestCamera()}
               />
             </div>
@@ -1004,7 +1018,9 @@ function PasserLeQuizRunner() {
                 isRequesting={cameraRequesting}
                 faceStatus={faceStatus}
                 attentionStatus={attentionStatus}
-                detectionError={detectionError}
+                objectStatus={objectStatus}
+                detectedObject={detectedObject}
+                detectionError={detectionError ?? objectDetectionError}
                 onRequestCamera={() => void requestCamera()}
               />
             ) : null}

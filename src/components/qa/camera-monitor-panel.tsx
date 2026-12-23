@@ -6,6 +6,7 @@ import { Panel, StatusBadge } from "@/components/qa/kit";
 import type { CameraMonitorStatus } from "@/hooks/use-camera-monitor";
 import type { FaceDetectionStatus } from "@/hooks/use-face-detection";
 import type { AttentionStatus } from "@/lib/smartguard-attention";
+import type { ObjectDetectionStatus, RelevantDetectedObject } from "@/lib/smartguard-objects";
 
 interface CameraMonitorPanelProps {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -16,6 +17,8 @@ interface CameraMonitorPanelProps {
   onRequestCamera: () => void;
   faceStatus?: FaceDetectionStatus;
   attentionStatus?: AttentionStatus;
+  objectStatus?: ObjectDetectionStatus;
+  detectedObject?: RelevantDetectedObject | null;
   detectionError?: string | null;
   compact?: boolean;
 }
@@ -38,6 +41,12 @@ const attentionToneMap: Record<AttentionStatus, "success" | "warning" | "neutral
   Unavailable: "neutral",
 };
 
+const objectToneMap: Record<ObjectDetectionStatus, "success" | "warning" | "neutral"> = {
+  Clear: "success",
+  "Object detected": "warning",
+  "Detection unavailable": "neutral",
+};
+
 export function CameraMonitorPanel({
   videoRef,
   status,
@@ -47,6 +56,8 @@ export function CameraMonitorPanel({
   onRequestCamera,
   faceStatus,
   attentionStatus,
+  objectStatus,
+  detectedObject,
   detectionError,
   compact = false,
 }: CameraMonitorPanelProps) {
@@ -126,6 +137,16 @@ export function CameraMonitorPanel({
                 <span className="text-muted-foreground">Attention / Regard</span>
                 <StatusBadge tone={attentionToneMap[attentionStatus]}>
                   {attentionStatus}
+                </StatusBadge>
+              </div>
+            ) : null}
+            {objectStatus ? (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">Objets détectés</span>
+                <StatusBadge tone={objectToneMap[objectStatus]}>
+                  {objectStatus === "Object detected" && detectedObject
+                    ? `${objectStatus} (${detectedObject.label})`
+                    : objectStatus}
                 </StatusBadge>
               </div>
             ) : null}
