@@ -29,7 +29,7 @@ class StudentPdfQuiz(models.Model):
         max_length=16, choices=Difficulty.choices, default=Difficulty.MEDIUM
     )
     language = models.CharField(max_length=8, default="fr")
-    model_used = models.CharField(max_length=80, default="gemini-2.5-flash")
+    model_used = models.CharField(max_length=80, default="gemini-3.5-flash-lite")
     questions_data = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
 

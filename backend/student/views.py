@@ -278,6 +278,7 @@ class StudentPdfQuizGenerateView(StudentBaseAPIView):
             student_id=request.user.id,
             file_bytes=file_bytes,
             filename=uploaded.name,
+            mime_type=getattr(uploaded, "content_type", "application/pdf") or "application/pdf",
             title=vd.get("title", ""),
             subject=vd.get("subject", ""),
             question_count=vd.get("question_count", 5),

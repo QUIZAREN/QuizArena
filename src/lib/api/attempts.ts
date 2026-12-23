@@ -99,6 +99,8 @@ export interface CorrectionItem {
   position: number;
   prompt: string;
   explanation: string | null;
+  source_reference?: string | null;
+  question_type?: string | null;
   points: number;
   earned_points: number;
   selected_choice_id: string | null;

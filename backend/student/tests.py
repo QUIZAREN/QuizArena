@@ -918,7 +918,7 @@ class StudentDomainHelpersTests(APITestCase):
     SUPABASE_ANON_KEY="sb_publishable_test_key",
     SUPABASE_REQUEST_TIMEOUT=5,
     GEMINI_API_KEY="test-gemini-key",
-    GEMINI_MODEL="gemini-2.5-flash",
+    GEMINI_MODEL="gemini-3.5-flash-lite",
 )
 class StudentPdfQuizApiTests(APITestCase):
     """End-to-end & isolation tests for Gemini student PDF quiz endpoints."""
@@ -1112,3 +1112,61 @@ class StudentPdfQuizApiTests(APITestCase):
             )
             self.assertEqual(res.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
             self.assertEqual(res.data["code"], "invalid_pdf")
+
+    @override_settings(GEMINI_MODEL="gemini-deprecated-test")
+    @patch("student.pdf_service.requests.post")
+    def test_falls_back_on_404_model_and_never_logs_api_key(self, mock_post):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        deprecated_resp = _mock_response(
+            404,
+            {"error": {"code": 404, "message": "Model not found", "status": "NOT_FOUND"}},
+        )
+        ok_resp = _mock_response(
+            200,
+            {
+                "candidates": [
+                    {
+                        "finishReason": "STOP",
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": (
+                                        '[{"prompt":"Q1?","question_type":"mcq",'
+                                        '"options":["A","B","C","D"],"correct_index":0,'
+                                        '"difficulty":"facile"},'
+                                        '{"prompt":"Q2?","question_type":"true_false",'
+                                        '"options":["True","False"],"correct_index":1,'
+                                        '"difficulty":"moyen"},'
+                                        '{"prompt":"Q3?","question_type":"mcq",'
+                                        '"options":["1","2","3","4"],"correct_index":2,'
+                                        '"difficulty":"difficile"}]'
+                                    )
+                                }
+                            ]
+                        },
+                    }
+                ]
+            },
+        )
+        mock_post.side_effect = [deprecated_resp, ok_resp]
+
+        p1, p2 = self._mock_auth(STUDENT_ID)
+        with p1, p2, self.assertLogs("student.pdf_service", level="INFO") as logs:
+            pdf_file = SimpleUploadedFile(
+                "fallback.pdf", self._minimal_pdf_bytes(), content_type="application/pdf"
+            )
+            res = self.client.post(
+                "/api/student/pdf-quizzes/generate/",
+                {"file": pdf_file, "question_count": 3, "language": "en"},
+                format="multipart",
+                **_auth_header(),
+            )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["quiz"]["model_used"], "gemini-3.5-flash-lite")
+        self.assertEqual(mock_post.call_count, 2)
+        joined_logs = "\n".join(logs.output)
+        self.assertIn("http_status=404", joined_logs)
+        self.assertIn("finish_reason=STOP", joined_logs)
+        self.assertNotIn("test-gemini-key", joined_logs)

@@ -3,8 +3,11 @@
 Security guarantees:
 - Reads ``GEMINI_API_KEY`` strictly from server settings (never exposed to clients).
 - Sends the key via the ``x-goog-api-key`` HTTP header (never in URL query strings).
+- Never logs API keys, passwords, student answers, or private document contents.
 - Validates file signature, extension, size (<= 15 MB), page count (<= 20), and readability.
-- Supports both text-based and scanned/image PDFs via Gemini multimodal ``inline_data``.
+- Supports text-based, multi-page, table/diagram, and scanned/image PDFs via Gemini multimodal ``inline_data``.
+- Uses ``gemini-3.5-flash-lite`` by default with automatic fallback on 404 model deprecation
+  and limited retry on transient failures or truncated/malformed JSON.
 - Enforces strict per-student isolation (``student_id == authenticated Supabase UUID``).
 - Never exposes ``is_correct`` or ``explanation`` before an attempt is submitted.
 - Never falls back to hardcoded/fake questions.
@@ -15,6 +18,8 @@ from __future__ import annotations
 import base64
 import io
 import json
+import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -32,8 +37,12 @@ from quizzes.exceptions import (
 )
 from student.models import StudentPdfAttempt, StudentPdfQuiz
 
+logger = logging.getLogger("student.pdf_service")
+
 MAX_PDF_BYTES = 15 * 1024 * 1024  # 15 MB (safe under Gemini 20 MB inline limit)
 MAX_PDF_PAGES = 20
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest")
 POINTS_BY_DIFFICULTY = {"facile": 1, "moyen": 2, "difficile": 3}
 
 GEMINI_RESPONSE_SCHEMA = {
@@ -57,7 +66,6 @@ GEMINI_RESPONSE_SCHEMA = {
             "question_type",
             "options",
             "correct_index",
-            "explanation",
             "difficulty",
         ],
     },
@@ -80,6 +88,8 @@ def _messages(language: str) -> dict[str, str]:
             "empty_pdf": "This PDF appears to have no pages.",
             "gemini_quota": "Gemini API quota or rate limit was reached. Please try again shortly.",
             "gemini_auth": "Gemini API rejected the server API key. Please check GEMINI_API_KEY.",
+            "gemini_model_not_found": "The configured Gemini model is unavailable. Please contact an administrator.",
+            "gemini_truncated": "The AI response was incomplete. Try requesting fewer questions.",
             "gemini_failed": "Gemini could not generate questions from this PDF. Please try another document.",
             "gemini_unreachable": "Unable to reach the Google Gemini API right now.",
             "no_questions": "No valid questions could be extracted from this document. Try a clearer course PDF.",
@@ -100,6 +110,8 @@ def _messages(language: str) -> dict[str, str]:
         "empty_pdf": "Ce PDF ne contient aucune page exploitable.",
         "gemini_quota": "Le quota de l’API Gemini a été atteint. Veuillez réessayer dans quelques instants.",
         "gemini_auth": "L’API Gemini a refusé la clé serveur. Vérifiez GEMINI_API_KEY.",
+        "gemini_model_not_found": "Le modèle Gemini configuré est indisponible. Contactez un administrateur.",
+        "gemini_truncated": "La réponse de l’IA a été tronquée. Essayez avec moins de questions.",
         "gemini_failed": "Gemini n’a pas pu générer de questions depuis ce PDF. Essayez avec un autre document.",
         "gemini_unreachable": "Impossible de contacter l’API Google Gemini pour le moment.",
         "no_questions": "Aucune question valide n’a pu être extraite de ce document. Essayez un cours plus lisible.",
@@ -112,12 +124,73 @@ def _messages(language: str) -> dict[str, str]:
     }
 
 
-def _validate_and_inspect_pdf(file_bytes: bytes, filename: str, language: str) -> tuple[int, bool]:
+def _candidate_models() -> list[str]:
+    configured = (getattr(settings, "GEMINI_MODEL", "") or DEFAULT_GEMINI_MODEL).strip()
+    ordered = [configured, *FALLBACK_GEMINI_MODELS]
+    deduped: list[str] = []
+    for name in ordered:
+        if name and name not in deduped:
+            deduped.append(name)
+    return deduped
+
+
+def _extract_gemini_error_message(response: requests.Response) -> str:
+    try:
+        body = response.json()
+        if isinstance(body, dict):
+            err = body.get("error")
+            if isinstance(err, dict):
+                status_text = err.get("status") or ""
+                msg = err.get("message") or ""
+                return f"{status_text}: {msg}".strip(": ")[:400]
+            return str(body)[:400]
+    except ValueError:
+        pass
+    return (response.text or "")[:400]
+
+
+def _parse_json_array(raw_text: str) -> list[Any]:
+    cleaned = (raw_text or "").strip()
+    # Strip optional markdown code fences if a model ever returns them
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    parsed = json.loads(cleaned)
+    if not isinstance(parsed, list):
+        raise ValueError(f"Expected JSON array, got {type(parsed).__name__}")
+    return parsed
+
+
+def _validate_and_inspect_pdf(
+    file_bytes: bytes,
+    filename: str,
+    mime_type: str,
+    language: str,
+) -> tuple[int, bool]:
     msgs = _messages(language)
+    file_size = len(file_bytes or b"")
+    logger.info(
+        "PDF inspection started filename=%s mime_type=%s size_bytes=%d",
+        filename,
+        mime_type,
+        file_size,
+    )
     if not file_bytes or not filename.lower().endswith(".pdf") or not file_bytes.startswith(b"%PDF-"):
+        logger.warning(
+            "PDF validation failed filename=%s mime_type=%s size_bytes=%d reason=invalid_pdf_signature_or_ext",
+            filename,
+            mime_type,
+            file_size,
+        )
         raise ValidationDomainError(msgs["invalid_file"], code="invalid_pdf")
 
-    if len(file_bytes) > MAX_PDF_BYTES:
+    if file_size > MAX_PDF_BYTES:
+        logger.warning(
+            "PDF validation failed filename=%s size_bytes=%d reason=too_large max_bytes=%d",
+            filename,
+            file_size,
+            MAX_PDF_BYTES,
+        )
         raise ValidationDomainError(msgs["too_large"], code="pdf_too_large")
 
     try:
@@ -128,12 +201,19 @@ def _validate_and_inspect_pdf(file_bytes: bytes, filename: str, language: str) -
             except Exception:
                 decrypted = 0
             if not decrypted:
+                logger.warning("PDF validation failed filename=%s reason=encrypted", filename)
                 raise ValidationDomainError(msgs["encrypted"], code="pdf_encrypted")
 
         page_count = len(reader.pages)
         if page_count <= 0:
+            logger.warning("PDF validation failed filename=%s reason=empty_pdf", filename)
             raise ValidationDomainError(msgs["empty_pdf"], code="pdf_empty")
         if page_count > MAX_PDF_PAGES:
+            logger.warning(
+                "PDF validation failed filename=%s page_count=%d reason=too_many_pages",
+                filename,
+                page_count,
+            )
             raise ValidationDomainError(
                 msgs["too_many_pages"].format(pages=page_count),
                 code="pdf_too_many_pages",
@@ -146,10 +226,23 @@ def _validate_and_inspect_pdf(file_bytes: bytes, filename: str, language: str) -
             except Exception:
                 continue
         is_scanned = extracted_chars < 50
+        logger.info(
+            "PDF inspection succeeded filename=%s page_count=%d extracted_chars=%d is_scanned=%s",
+            filename,
+            page_count,
+            extracted_chars,
+            is_scanned,
+        )
         return page_count, is_scanned
     except ValidationDomainError:
         raise
     except Exception as exc:
+        logger.warning(
+            "PDF inspection failed filename=%s error_type=%s error=%s",
+            filename,
+            type(exc).__name__,
+            str(exc)[:250],
+        )
         raise ValidationDomainError(msgs["corrupted"], code="pdf_corrupted") from exc
 
 
@@ -178,8 +271,16 @@ def _build_gemini_prompt(
         "mixed": "Génère un mélange de QCM ('mcq', 4 choix distincts) et de questions Vrai/Faux ('true_false', choix ['Vrai', 'Faux']).",
     }.get(question_style, "Génère un mélange de QCM et Vrai/Faux.")
 
-    scan_note_en = " Note: This PDF may contain scanned images; carefully read the visual pages." if is_scanned else ""
-    scan_note_fr = " Note : ce PDF semble scanné ou composé d’images ; lis attentivement chaque page visuelle." if is_scanned else ""
+    scan_note_en = (
+        " Note: This PDF may contain scanned images, tables, or diagrams; carefully read the visual pages."
+        if is_scanned
+        else ""
+    )
+    scan_note_fr = (
+        " Note : ce PDF semble scanné ou contient des images, tableaux ou schémas ; lis attentivement chaque page visuelle."
+        if is_scanned
+        else ""
+    )
 
     if language == "en":
         subject_line = f" Subject hint: {subject}." if subject else ""
@@ -189,7 +290,7 @@ def _build_gemini_prompt(
             f"Target difficulty: {diff_map_en.get(difficulty, 'medium')} (use JSON enum value '{difficulty}' in the difficulty field).\n"
             f"{style_instruction_en}\n"
             "Requirements:\n"
-            "- Every question must be grounded in actual facts, concepts, or definitions from the PDF.\n"
+            "- Every question must be grounded in actual facts, concepts, tables, diagrams, or definitions from the PDF.\n"
             "- Do not invent content not supported by the PDF.\n"
             "- Provide a clear, concise educational explanation citing why the correct answer is right.\n"
             "- Provide source_reference with the chapter, section, or page number (e.g. 'Page 2' or 'Chapter 1, p. 4') whenever identifiable; otherwise empty string.\n"
@@ -205,7 +306,7 @@ def _build_gemini_prompt(
         f"Niveau de difficulté cible : {diff_map_fr.get(difficulty, 'moyen')} (utilise la valeur JSON '{difficulty}' dans le champ difficulty).\n"
         f"{style_instruction_fr}\n"
         "Exigences :\n"
-        "- Chaque question doit reposer sur des faits, définitions ou notions réellement présents dans le PDF.\n"
+        "- Chaque question doit reposer sur des faits, définitions, tableaux, schémas ou notions réellement présents dans le PDF.\n"
         "- N’invente aucun contenu absent du document.\n"
         "- Fournis une explication pédagogique claire et concise justifiant la bonne réponse.\n"
         "- Renseigne source_reference avec le chapitre, la section ou la page (ex. « Page 2 » ou « Chapitre 1, p. 4 ») lorsque identifiable, sinon une chaîne vide.\n"
@@ -215,91 +316,26 @@ def _build_gemini_prompt(
     )
 
 
-def _call_gemini_for_pdf(
+def _normalize_questions(
+    parsed: list[Any],
     *,
-    file_bytes: bytes,
-    filename: str,
-    subject: str,
     question_count: int,
     difficulty: str,
-    question_style: str,
     language: str,
-    is_scanned: bool,
-) -> tuple[list[dict[str, Any]], str]:
-    msgs = _messages(language)
-    api_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
-    if not api_key:
-        raise ExternalServiceError(msgs["missing_key"], code="gemini_not_configured")
-
-    model = (getattr(settings, "GEMINI_MODEL", "") or "gemini-2.5-flash").strip()
-    prompt = _build_gemini_prompt(
-        filename=filename,
-        subject=subject,
-        question_count=question_count,
-        difficulty=difficulty,
-        question_style=question_style,
-        language=language,
-        is_scanned=is_scanned,
-    )
-
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {
-                        "inline_data": {
-                            "mime_type": "application/pdf",
-                            "data": base64.b64encode(file_bytes).decode("ascii"),
-                        }
-                    },
-                    {"text": prompt},
-                ]
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.3,
-            "responseMimeType": "application/json",
-            "responseSchema": GEMINI_RESPONSE_SCHEMA,
-        },
-    }
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    headers = {
-        "Content-Type": "application/json",
-        "x-goog-api-key": api_key,
-    }
-
-    try:
-        response = requests.post(url, headers=headers, json=payload, timeout=90)
-    except requests.RequestException as exc:
-        raise ExternalServiceError(msgs["gemini_unreachable"], code="gemini_unreachable") from exc
-
-    if response.status_code == 429:
-        raise ExternalServiceError(msgs["gemini_quota"], code="gemini_quota")
-    if response.status_code in (401, 403):
-        raise ExternalServiceError(msgs["gemini_auth"], code="gemini_auth_error")
-    if not response.ok:
-        raise ExternalServiceError(msgs["gemini_failed"], code="gemini_error")
-
-    try:
-        body = response.json()
-        raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(raw_text)
-    except (KeyError, IndexError, TypeError, ValueError) as exc:
-        raise ExternalServiceError(msgs["gemini_failed"], code="gemini_invalid_response") from exc
-
-    if not isinstance(parsed, list):
-        raise ExternalServiceError(msgs["gemini_failed"], code="gemini_invalid_response")
-
+) -> tuple[list[dict[str, Any]], list[str]]:
     normalized: list[dict[str, Any]] = []
+    validation_errors: list[str] = []
+
     for idx, item in enumerate(parsed[:question_count]):
         if not isinstance(item, dict):
+            validation_errors.append(f"item[{idx}]: expected object, got {type(item).__name__}")
             continue
         q_prompt = str(item.get("prompt", "")).strip()
         if not q_prompt:
+            validation_errors.append(f"item[{idx}]: empty prompt")
             continue
 
-        q_type = str(item.get("question_type", "mcq")).strip()
+        q_type = str(item.get("question_type", "mcq")).strip().lower()
         if q_type not in ("mcq", "true_false"):
             q_type = "mcq"
 
@@ -311,6 +347,7 @@ def _call_gemini_for_pdf(
         else:
             raw_options = raw_options[:4]
             if len(raw_options) < 2:
+                validation_errors.append(f"item[{idx}]: fewer than 2 options ({len(raw_options)})")
                 continue
 
         try:
@@ -319,7 +356,7 @@ def _call_gemini_for_pdf(
             correct_idx = 0
         correct_idx = max(0, min(len(raw_options) - 1, correct_idx))
 
-        item_diff = str(item.get("difficulty", difficulty)).strip()
+        item_diff = str(item.get("difficulty", difficulty)).strip().lower()
         if item_diff not in POINTS_BY_DIFFICULTY:
             item_diff = difficulty
 
@@ -337,21 +374,255 @@ def _call_gemini_for_pdf(
         normalized.append(
             {
                 "id": q_id,
-                "position": idx,
+                "position": len(normalized),
                 "prompt": q_prompt,
                 "question_type": q_type,
                 "difficulty": item_diff,
                 "points": POINTS_BY_DIFFICULTY[item_diff],
-                "explanation": str(item.get("explanation", "")).strip(),
-                "source_reference": str(item.get("source_reference", "")).strip(),
+                "explanation": str(item.get("explanation") or "").strip(),
+                "source_reference": str(item.get("source_reference") or "").strip(),
                 "choices": choices,
             }
         )
 
-    if not normalized:
-        raise ValidationDomainError(msgs["no_questions"], code="no_questions_generated")
+    return normalized, validation_errors
 
-    return normalized, model
+
+def _call_gemini_for_pdf(
+    *,
+    file_bytes: bytes,
+    filename: str,
+    mime_type: str,
+    subject: str,
+    question_count: int,
+    difficulty: str,
+    question_style: str,
+    language: str,
+    is_scanned: bool,
+) -> tuple[list[dict[str, Any]], str]:
+    msgs = _messages(language)
+    api_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    if not api_key:
+        logger.error("Gemini request aborted filename=%s reason=missing_api_key", filename)
+        raise ExternalServiceError(msgs["missing_key"], code="gemini_not_configured")
+
+    prompt = _build_gemini_prompt(
+        filename=filename,
+        subject=subject,
+        question_count=question_count,
+        difficulty=difficulty,
+        question_style=question_style,
+        language=language,
+        is_scanned=is_scanned,
+    )
+
+    encoded_pdf = base64.b64encode(file_bytes).decode("ascii")
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {
+                        "inline_data": {
+                            "mime_type": "application/pdf",
+                            "data": encoded_pdf,
+                        }
+                    },
+                    {"text": prompt},
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.3,
+            "maxOutputTokens": 8192,
+            "responseMimeType": "application/json",
+            "responseSchema": GEMINI_RESPONSE_SCHEMA,
+        },
+    }
+
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
+
+    models_to_try = _candidate_models()
+    last_error: ExternalServiceError | None = None
+
+    for model in models_to_try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        for attempt in (1, 2):
+            logger.info(
+                "Gemini request sending model=%s attempt=%d filename=%s mime_type=%s size_bytes=%d pdf_transmitted=true",
+                model,
+                attempt,
+                filename,
+                mime_type,
+                len(file_bytes),
+            )
+            try:
+                response = requests.post(url, headers=headers, json=payload, timeout=90)
+            except requests.RequestException as exc:
+                logger.error(
+                    "Gemini request exception model=%s attempt=%d filename=%s error_type=%s error=%s",
+                    model,
+                    attempt,
+                    filename,
+                    type(exc).__name__,
+                    str(exc)[:250],
+                )
+                last_error = ExternalServiceError(msgs["gemini_unreachable"], code="gemini_unreachable")
+                if attempt == 1:
+                    continue
+                break
+
+            logger.info(
+                "Gemini response received model=%s attempt=%d http_status=%d response_bytes=%d",
+                model,
+                attempt,
+                response.status_code,
+                len(response.content or b""),
+            )
+
+            if response.status_code == 429:
+                err_detail = _extract_gemini_error_message(response)
+                logger.warning(
+                    "Gemini rate limited model=%s http_status=429 error=%s",
+                    model,
+                    err_detail,
+                )
+                raise ExternalServiceError(msgs["gemini_quota"], code="gemini_quota")
+
+            if response.status_code in (401, 403):
+                err_detail = _extract_gemini_error_message(response)
+                logger.error(
+                    "Gemini auth rejected model=%s http_status=%d error=%s",
+                    model,
+                    response.status_code,
+                    err_detail,
+                )
+                raise ExternalServiceError(msgs["gemini_auth"], code="gemini_auth_error")
+
+            if response.status_code == 404:
+                err_detail = _extract_gemini_error_message(response)
+                logger.warning(
+                    "Gemini model unavailable model=%s http_status=404 error=%s (trying fallback if available)",
+                    model,
+                    err_detail,
+                )
+                last_error = ExternalServiceError(
+                    msgs["gemini_model_not_found"], code="gemini_model_not_found"
+                )
+                break  # Move immediately to the next fallback model
+
+            if response.status_code >= 500:
+                err_detail = _extract_gemini_error_message(response)
+                logger.warning(
+                    "Gemini server error model=%s attempt=%d http_status=%d error=%s",
+                    model,
+                    attempt,
+                    response.status_code,
+                    err_detail,
+                )
+                last_error = ExternalServiceError(msgs["gemini_failed"], code="gemini_error")
+                if attempt == 1:
+                    continue
+                break
+
+            if not response.ok:
+                err_detail = _extract_gemini_error_message(response)
+                logger.error(
+                    "Gemini request failed model=%s http_status=%d filename=%s error=%s",
+                    model,
+                    response.status_code,
+                    filename,
+                    err_detail,
+                )
+                raise ExternalServiceError(msgs["gemini_failed"], code="gemini_error")
+
+            # Parse response payload & finishReason
+            try:
+                body = response.json()
+                candidates = body.get("candidates") or []
+                if not candidates:
+                    prompt_feedback = body.get("promptFeedback") or {}
+                    logger.warning(
+                        "Gemini returned no candidates model=%s finish_reason=NONE block_reason=%s",
+                        model,
+                        prompt_feedback.get("blockReason"),
+                    )
+                    raise ExternalServiceError(msgs["gemini_failed"], code="gemini_empty_response")
+
+                cand = candidates[0]
+                finish_reason = str(cand.get("finishReason") or "UNKNOWN")
+                logger.info(
+                    "Gemini candidate received model=%s attempt=%d finish_reason=%s",
+                    model,
+                    attempt,
+                    finish_reason,
+                )
+                if finish_reason == "MAX_TOKENS":
+                    logger.warning(
+                        "Gemini response truncated model=%s attempt=%d finish_reason=MAX_TOKENS",
+                        model,
+                        attempt,
+                    )
+                    last_error = ExternalServiceError(
+                        msgs["gemini_truncated"], code="gemini_truncated"
+                    )
+                    if attempt == 1:
+                        continue
+                    break
+
+                parts = (cand.get("content") or {}).get("parts") or []
+                raw_text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
+                parsed = _parse_json_array(raw_text)
+            except ExternalServiceError:
+                raise
+            except (KeyError, IndexError, TypeError, ValueError) as exc:
+                logger.error(
+                    "Gemini JSON parse error model=%s attempt=%d error_type=%s error=%s",
+                    model,
+                    attempt,
+                    type(exc).__name__,
+                    str(exc)[:250],
+                )
+                last_error = ExternalServiceError(
+                    msgs["gemini_failed"], code="gemini_invalid_response"
+                )
+                if attempt == 1:
+                    continue
+                break
+
+            normalized, validation_errors = _normalize_questions(
+                parsed,
+                question_count=question_count,
+                difficulty=difficulty,
+                language=language,
+            )
+            if validation_errors:
+                logger.warning(
+                    "Gemini question validation skipped %d item(s) model=%s errors=%s",
+                    len(validation_errors),
+                    model,
+                    "; ".join(validation_errors[:5]),
+                )
+
+            if not normalized:
+                logger.warning(
+                    "Gemini produced zero valid questions model=%s raw_count=%d",
+                    model,
+                    len(parsed),
+                )
+                raise ValidationDomainError(msgs["no_questions"], code="no_questions_generated")
+
+            logger.info(
+                "Gemini generation succeeded model=%s filename=%s generated_count=%d",
+                model,
+                filename,
+                len(normalized),
+            )
+            return normalized, model
+
+    raise last_error or ExternalServiceError(msgs["gemini_failed"], code="gemini_error")
 
 
 def _public_question(q: dict[str, Any]) -> dict[str, Any]:
@@ -501,6 +772,7 @@ class StudentPdfQuizService:
         student_id: str,
         file_bytes: bytes,
         filename: str,
+        mime_type: str = "application/pdf",
         title: str = "",
         subject: str = "",
         question_count: int = 5,
@@ -513,11 +785,15 @@ class StudentPdfQuizService:
         safe_diff = difficulty if difficulty in POINTS_BY_DIFFICULTY else "moyen"
         safe_style = question_style if question_style in ("mcq", "true_false", "mixed") else "mixed"
         safe_filename = (filename or "course.pdf").strip()[:255]
+        safe_mime = (mime_type or "application/pdf").strip()[:100]
 
-        page_count, is_scanned = _validate_and_inspect_pdf(file_bytes, safe_filename, safe_lang)
+        page_count, is_scanned = _validate_and_inspect_pdf(
+            file_bytes, safe_filename, safe_mime, safe_lang
+        )
         questions_data, model_used = _call_gemini_for_pdf(
             file_bytes=file_bytes,
             filename=safe_filename,
+            mime_type=safe_mime,
             subject=subject.strip()[:100],
             question_count=safe_count,
             difficulty=safe_diff,
