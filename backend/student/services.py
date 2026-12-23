@@ -21,6 +21,7 @@ from student.authentication import SupabaseUser
 from student.supabase_client import SupabaseClient
 
 POINTS_PER_LEVEL = 100
+SUBJECT_IMPROVEMENT_THRESHOLD = 75
 TEST_EARLY_OPEN_MINUTES = 15
 TEST_COUNTDOWN_SECONDS = 3
 TEST_QUESTION_DURATION_SECONDS = 25
@@ -610,11 +611,43 @@ class StudentService:
                     "average_score": round(sum(vals) / len(vals)),
                     "average_out_of_twenty": percent_to_out_of_twenty(sum(vals) / len(vals)),
                     "submitted_count": len(vals),
+                    "needs_improvement": round(sum(vals) / len(vals)) < SUBJECT_IMPROVEMENT_THRESHOLD,
                 }
                 for subject, vals in by_subject.items()
             ],
-            key=lambda item: item["average_score"],
+            key=lambda item: (item["average_score"], item["subject"]),
         )
+
+        weak_subject_map = {
+            item["subject"]: item
+            for item in subject_priorities
+            if item["needs_improvement"]
+        }
+        suggested_revisions: list[dict[str, Any]] = []
+        if weak_subject_map:
+            quizzes_data = StudentService.list_available_quizzes(
+                user, assessment_type="revision"
+            )
+            for q in quizzes_data["quizzes"]:
+                subj = q.get("subject")
+                if q.get("status") == "published" and subj in weak_subject_map:
+                    suggested_revisions.append(
+                        {
+                            "quiz_id": q.get("id"),
+                            "title": q.get("title"),
+                            "subject": subj,
+                            "question_count": q.get("question_count"),
+                            "subject_average_score": weak_subject_map[subj]["average_score"],
+                            "subject_submitted_count": weak_subject_map[subj]["submitted_count"],
+                        }
+                    )
+            suggested_revisions.sort(
+                key=lambda item: (
+                    item["subject_average_score"],
+                    str(item["subject"] or ""),
+                    str(item["title"] or ""),
+                )
+            )
 
         return {
             "level_progress": level_info,
@@ -631,6 +664,7 @@ class StudentService:
             },
             "distribution": compute_score_distribution(scores),
             "subject_priorities": subject_priorities,
+            "suggested_revisions": suggested_revisions,
             "history": history,
         }
 

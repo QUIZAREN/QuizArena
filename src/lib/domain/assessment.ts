@@ -381,3 +381,104 @@ export function toDatetimeLocalValue(iso: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** Threshold below which a subject is considered needing improvement (0–49 red, 50–74 orange, 75–100 green). */
+export const SUBJECT_IMPROVEMENT_THRESHOLD = 75;
+
+export interface SubjectPerformanceInput {
+  subject: string;
+  status: AttemptStatus;
+  score_percent: number | null;
+}
+
+export interface SubjectPerformance {
+  subject: string;
+  average: number;
+  count: number;
+  needsImprovement: boolean;
+}
+
+/**
+ * Computes per-subject performance strictly from actual graded attempts
+ * (`status === "submitted"` and `score_percent !== null`).
+ * Incomplete, ungraded, and expired attempts are always excluded.
+ * Sorted from lowest average (highest priority) to highest.
+ */
+export function computeSubjectPerformances(
+  attempts: readonly SubjectPerformanceInput[],
+): SubjectPerformance[] {
+  const bySubject = new Map<string, number[]>();
+  for (const attempt of attempts) {
+    if (attempt.status !== "submitted" || attempt.score_percent === null) continue;
+    const subject = attempt.subject?.trim();
+    if (!subject || subject === "—") continue;
+    const list = bySubject.get(subject) ?? [];
+    list.push(Math.max(0, Math.min(100, attempt.score_percent)));
+    bySubject.set(subject, list);
+  }
+
+  return Array.from(bySubject.entries())
+    .map(([subject, scores]) => {
+      const average = Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length);
+      return {
+        subject,
+        average,
+        count: scores.length,
+        needsImprovement: average < SUBJECT_IMPROVEMENT_THRESHOLD,
+      };
+    })
+    .sort((a, b) => a.average - b.average || a.subject.localeCompare(b.subject));
+}
+
+export interface RevisionQuizCandidate {
+  id: string;
+  title: string;
+  subject: string;
+  assessment_type: AssessmentType;
+  status: QuizStatus;
+  question_count: number;
+}
+
+export interface RecommendedRevision<T extends RevisionQuizCandidate = RevisionQuizCandidate> {
+  quiz: T;
+  subjectAverage: number;
+  subjectAttemptCount: number;
+}
+
+/**
+ * Recommends published revision quizzes strictly for subjects that need improvement
+ * (`average < 75%`), ordered by lowest subject percentage first.
+ */
+export function recommendRevisionsBySubject<T extends RevisionQuizCandidate>(
+  quizzes: readonly T[],
+  subjectPerformances: readonly SubjectPerformance[],
+): RecommendedRevision<T>[] {
+  const perfBySubject = new Map<string, SubjectPerformance>();
+  for (const perf of subjectPerformances) {
+    if (perf.needsImprovement) {
+      perfBySubject.set(perf.subject, perf);
+    }
+  }
+
+  return quizzes
+    .filter(
+      (q) =>
+        q.assessment_type === "revision" &&
+        q.status === "published" &&
+        perfBySubject.has(q.subject),
+    )
+    .map((quiz) => {
+      const perf = perfBySubject.get(quiz.subject)!;
+      return {
+        quiz,
+        subjectAverage: perf.average,
+        subjectAttemptCount: perf.count,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.subjectAverage - b.subjectAverage ||
+        a.quiz.subject.localeCompare(b.quiz.subject) ||
+        a.quiz.title.localeCompare(b.quiz.title),
+    );
+}

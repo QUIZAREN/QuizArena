@@ -26,7 +26,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { AssessmentTypeBadge, ProgressBar, StatusBadge, statusTone } from "@/components/qa/kit";
+import {
+  AssessmentTypeBadge,
+  ProgressBar,
+  scoreTone,
+  StatusBadge,
+  statusTone,
+} from "@/components/qa/kit";
 import { Button } from "@/components/ui/button";
 import { djangoStudentApi, type DjangoStudentQuizItem } from "@/lib/api/django-student";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -804,7 +810,7 @@ function AccueilEleve() {
                             </div>
                             <ProgressBar
                               value={submittedScore}
-                              tone={submittedScore >= 50 ? "success" : "danger"}
+                              tone={scoreTone(submittedScore)}
                               label={`${dict.studentDashboard.lastScore}: ${quiz.title}`}
                             />
                           </div>

@@ -357,7 +357,8 @@ class StudentEndpointsTests(APITestCase):
         self.assertEqual(res.data["stats"]["expired_attempts_count"], 1)
         self.assertEqual(res.data["stats"]["average_score"], 80.0)
         self.assertEqual(len(res.data["actionable_quizzes"]), 3)
-        self.assertEqual(res.data["actionable_quizzes"][2]["availability"]["state"], "waiting_room")
+        # Urgent waiting_room test is prioritized first
+        self.assertEqual(res.data["actionable_quizzes"][0]["availability"]["state"], "waiting_room")
 
     @patch("student.supabase_client.SupabaseClient.rpc")
     @patch("student.supabase_client.SupabaseClient.select")
@@ -579,9 +580,11 @@ class StudentEndpointsTests(APITestCase):
             },
         )
 
+    @patch("student.supabase_client.SupabaseClient.rpc")
     @patch("student.supabase_client.SupabaseClient.select")
-    def test_history_and_performances_handle_archived_quiz_gracefully(self, mock_select):
+    def test_history_and_performances_handle_archived_quiz_gracefully(self, mock_select, mock_rpc):
         mock_select.side_effect = self._select_side_effect
+        mock_rpc.return_value = self._sample_quizzes()
         hist = self.client.get("/api/student/history/", **_auth_header())
         self.assertEqual(hist.status_code, status.HTTP_200_OK)
         self.assertEqual(hist.data["count"], 2)
@@ -596,6 +599,8 @@ class StudentEndpointsTests(APITestCase):
         self.assertEqual(perf.data["stats"]["total_smartguard_violations"], 2)
         self.assertEqual(perf.data["distribution"][4], {"label": "16–20", "min_percent": 80, "max_percent": 100, "count": 1})
         self.assertEqual(perf.data["subject_priorities"][0]["subject"], "Mathématiques")
+        self.assertFalse(perf.data["subject_priorities"][0]["needs_improvement"])
+        self.assertEqual(perf.data["suggested_revisions"], [])
 
     @patch("student.supabase_client.SupabaseClient.rpc")
     @patch("student.supabase_client.SupabaseClient.select")
@@ -822,3 +827,87 @@ class StudentDomainHelpersTests(APITestCase):
         self.assertEqual((urgent["tier"], urgent["urgency"]), (0, "urgent"))
         self.assertEqual((due_soon["tier"], due_soon["urgency"]), (0, "due_soon"))
         self.assertEqual((later["tier"], later["urgency"]), (1, "upcoming"))
+
+    @override_settings(
+        SUPABASE_URL="https://test.supabase.co",
+        SUPABASE_ANON_KEY="sb_publishable_test_key",
+        SUPABASE_REQUEST_TIMEOUT=5,
+    )
+    @patch("student.supabase_client.SupabaseClient.verify_user_token", return_value=AUTH_USER)
+    @patch("student.supabase_client.SupabaseClient.rpc")
+    @patch("student.supabase_client.SupabaseClient.select")
+    def test_performances_suggests_revisions_only_for_weak_subjects(self, mock_select, mock_rpc, _mock_verify):
+        def select_fn(table, token, *, params=None):
+            if table == "profiles":
+                return [BASE_PROFILE]
+            if table == "attempts":
+                return [
+                    {
+                        "id": "att-eng",
+                        "quiz_id": "q-eng-hw",
+                        "attempt_number": 1,
+                        "status": "submitted",
+                        "score_percent": 40,
+                        "updated_at": "2026-12-22T09:00:00Z",
+                    },
+                    {
+                        "id": "att-eng-exp",
+                        "quiz_id": "q-eng-hw",
+                        "attempt_number": 2,
+                        "status": "expired",
+                        "score_percent": None,
+                        "updated_at": "2026-12-22T09:30:00Z",
+                    },
+                    {
+                        "id": "att-sci",
+                        "quiz_id": "q-sci-hw",
+                        "attempt_number": 1,
+                        "status": "submitted",
+                        "score_percent": 82,
+                        "updated_at": "2026-12-22T08:00:00Z",
+                    },
+                ]
+            if table == "quizzes":
+                return [
+                    {"id": "q-eng-hw", "title": "English HW", "subject": "Anglais", "assessment_type": "devoir", "show_correction": True},
+                    {"id": "q-sci-hw", "title": "Science HW", "subject": "SVT", "assessment_type": "devoir", "show_correction": True},
+                ]
+            return []
+
+        mock_select.side_effect = select_fn
+        mock_rpc.return_value = [
+            {
+                "id": "rev-eng",
+                "title": "English Revision",
+                "subject": "Anglais",
+                "assessment_type": "revision",
+                "status": "published",
+                "question_count": 5,
+                "max_attempts": 3,
+                "attempts_used": 0,
+                "in_progress_attempt_id": None,
+                "latest_attempt": None,
+                "server_now": "2026-12-22T10:00:00Z",
+            },
+            {
+                "id": "rev-sci",
+                "title": "Science Revision",
+                "subject": "SVT",
+                "assessment_type": "revision",
+                "status": "published",
+                "question_count": 5,
+                "max_attempts": 3,
+                "attempts_used": 0,
+                "in_progress_attempt_id": None,
+                "latest_attempt": None,
+                "server_now": "2026-12-22T10:00:00Z",
+            },
+        ]
+
+        res = self.client.get("/api/student/performances/", **_auth_header())
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [(p["subject"], p["average_score"], p["needs_improvement"]) for p in res.data["subject_priorities"]],
+            [("Anglais", 40, True), ("SVT", 82, False)],
+        )
+        self.assertEqual([r["quiz_id"] for r in res.data["suggested_revisions"]], ["rev-eng"])

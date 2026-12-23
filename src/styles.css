@@ -110,9 +110,9 @@
   --success-soft: oklch(0.955 0.032 155);
   --success-text: oklch(0.355 0.088 156);
 
-  --warning: oklch(0.585 0.072 252);
-  --warning-soft: oklch(0.948 0.02 248);
-  --warning-text: oklch(0.385 0.07 256);
+  --warning: oklch(0.665 0.145 58);
+  --warning-soft: oklch(0.958 0.036 68);
+  --warning-text: oklch(0.455 0.132 52);
 
   --danger: oklch(0.595 0.128 22);
   --danger-soft: oklch(0.958 0.028 20);
@@ -181,9 +181,9 @@
   --success-soft: oklch(0.252 0.042 156);
   --success-text: oklch(0.875 0.068 156);
 
-  --warning: oklch(0.72 0.048 252);
-  --warning-soft: oklch(0.236 0.036 257);
-  --warning-text: oklch(0.915 0.018 95);
+  --warning: oklch(0.735 0.138 62);
+  --warning-soft: oklch(0.268 0.052 58);
+  --warning-text: oklch(0.895 0.088 68);
 
   --danger: oklch(0.685 0.115 22);
   --danger-soft: oklch(0.258 0.046 22);

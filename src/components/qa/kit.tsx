@@ -255,7 +255,7 @@ const barClass: Record<BarTone, string> = {
 };
 
 export function scoreTone(score: number): BarTone {
-  if (score >= 70) return "success";
+  if (score >= 75) return "success";
   if (score >= 50) return "warning";
   return "danger";
 }

@@ -10,6 +10,7 @@ import {
   PageHeader,
   Panel,
   ProgressBar,
+  scoreTone,
   StatusBadge,
   statusTone,
   tdCls,
@@ -143,7 +144,7 @@ function Performances() {
                       <div className="w-24">
                         <ProgressBar
                           value={h.score_percent}
-                          tone="primary"
+                          tone={scoreTone(h.score_percent)}
                           label={`${dict.performances.colScore}: ${h.quiz_title}`}
                         />
                       </div>

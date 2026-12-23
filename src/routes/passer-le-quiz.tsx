@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Clock, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import {
   type AttemptStatePayload,
   type CorrectionPayload,
 } from "@/lib/api/attempts";
+import { useAuth } from "@/lib/auth/auth-context";
 import { RequireRole } from "@/lib/auth/route-guard";
 import {
   computeTestTimeline,
@@ -68,6 +70,8 @@ function PasserLeQuizPage() {
 
 function PasserLeQuizRunner() {
   const { quizId, attemptId } = Route.useSearch();
+  const queryClient = useQueryClient();
+  const { refreshProfile } = useAuth();
   const [state, setState] = useState<AttemptStatePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,24 +92,41 @@ function PasserLeQuizRunner() {
   const reportedViolationIdsRef = useRef<Set<string>>(new Set());
   const lastSyncKeyRef = useRef<string>("");
   const syncInFlightRef = useRef(false);
+  const invalidatedAttemptKeyRef = useRef<string>("");
 
-  const applyServerState = useCallback((payload: AttemptStatePayload) => {
-    const serverMs = new Date(payload.server_now).getTime();
-    if (!Number.isNaN(serverMs)) {
-      setClockOffsetMs(serverMs - Date.now());
-      setNowMs(Date.now());
-    }
-    setState(payload);
-    setAnswers((prev) => ({ ...prev, ...payload.answers }));
-    if (typeof payload.attempt.smartguard_violation_count === "number") {
-      setAttemptViolationCount((prev) =>
-        Math.max(prev, payload.attempt.smartguard_violation_count ?? 0),
-      );
-    }
-    if (payload.phase === "submitted" || payload.phase === "expired") {
-      setStage("done");
-    }
-  }, []);
+  const invalidateStudentProgress = useCallback(
+    (attemptIdValue: string, statusValue: string) => {
+      const key = `${attemptIdValue}:${statusValue}`;
+      if (invalidatedAttemptKeyRef.current === key) return;
+      invalidatedAttemptKeyRef.current = key;
+      void queryClient.invalidateQueries({ queryKey: ["student"] });
+      void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      void refreshProfile();
+    },
+    [queryClient, refreshProfile],
+  );
+
+  const applyServerState = useCallback(
+    (payload: AttemptStatePayload) => {
+      const serverMs = new Date(payload.server_now).getTime();
+      if (!Number.isNaN(serverMs)) {
+        setClockOffsetMs(serverMs - Date.now());
+        setNowMs(Date.now());
+      }
+      setState(payload);
+      setAnswers((prev) => ({ ...prev, ...payload.answers }));
+      if (typeof payload.attempt.smartguard_violation_count === "number") {
+        setAttemptViolationCount((prev) =>
+          Math.max(prev, payload.attempt.smartguard_violation_count ?? 0),
+        );
+      }
+      if (payload.phase === "submitted" || payload.phase === "expired") {
+        setStage("done");
+        invalidateStudentProgress(payload.attempt.id, payload.phase);
+      }
+    },
+    [invalidateStudentProgress],
+  );
 
   // Initial load / resume (refresh never resets timer)
   useEffect(() => {

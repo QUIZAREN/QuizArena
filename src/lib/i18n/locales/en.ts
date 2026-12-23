@@ -346,8 +346,16 @@ export const en = {
     prioritiesTitle: "Subjects to focus on",
     emptyPriorities: "Complete your first graded quiz to unlock personalized recommendations.",
     gradedCount: "{count} graded attempt(s)",
-    openRevisionsTitle: "Open Revisions",
-    emptyRevisions: "No open revision quizzes have been published yet.",
+    openRevisionsTitle: "Suggested Revisions",
+    emptyRevisions: "No published revision quizzes match your weak subjects right now.",
+    allStrongRevisions:
+      "All your graded subjects are at 75% or above. No urgent revisions needed right now!",
+    awaitingGradesRevisions:
+      "Complete a graded quiz to receive personalized revision recommendations.",
+    priorityHigh: "Priority",
+    priorityMedium: "To improve",
+    priorityGood: "On track",
+    subjectScoreLabel: "{subject}: {score}%",
     practiceBtn: "Practice",
   },
   pdf: {

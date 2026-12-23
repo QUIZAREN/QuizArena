@@ -352,8 +352,17 @@ export const fr: TranslationDict = {
     emptyPriorities:
       "Complétez votre premier quiz noté pour obtenir des recommandations personnalisées.",
     gradedCount: "{count} tentative(s) notée(s)",
-    openRevisionsTitle: "Révisions ouvertes",
-    emptyRevisions: "Aucune révision libre n’est encore publiée.",
+    openRevisionsTitle: "Révisions recommandées",
+    emptyRevisions:
+      "Aucune révision publiée ne correspond aux matières à renforcer pour le moment.",
+    allStrongRevisions:
+      "Toutes vos matières notées sont à 75 % ou plus. Aucune révision prioritaire nécessaire !",
+    awaitingGradesRevisions:
+      "Terminez un quiz noté pour recevoir des révisions recommandées personnalisées.",
+    priorityHigh: "Prioritaire",
+    priorityMedium: "À renforcer",
+    priorityGood: "Maîtrisé",
+    subjectScoreLabel: "{subject} : {score} %",
     practiceBtn: "Réviser",
   },
   pdf: {

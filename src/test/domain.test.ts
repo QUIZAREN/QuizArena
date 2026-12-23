@@ -4,15 +4,18 @@ import {
   computeDevoirExpiresAtMs,
   computeLevelProgress,
   computeScoreDistribution,
+  computeSubjectPerformances,
   computeTestTimeline,
   getScoreBandKey,
   isSmartGuardRequired,
   percentToOutOfTwenty,
+  recommendRevisionsBySubject,
   resolveStudentQuizAvailability,
   TEST_COUNTDOWN_SECONDS,
   TEST_EARLY_OPEN_MINUTES,
   TEST_QUESTION_DURATION_SECONDS,
 } from "@/lib/domain/assessment";
+import { scoreTone } from "@/components/qa/kit";
 import { parseQuestionsCsv, parseQuestionsJson } from "@/lib/domain/import-parser";
 
 describe("gamification level rule (100 accumulated earned points per level)", () => {
@@ -285,5 +288,100 @@ describe("question import parsers", () => {
     const res = parseQuestionsJson(json);
     expect(res.questions).toHaveLength(1);
     expect(res.errors).toHaveLength(1);
+  });
+});
+
+describe("dynamic subject performance & revision recommendations", () => {
+  it("maps 0-49 red (danger), 50-74 orange (warning), and 75-100 green (success)", () => {
+    expect(scoreTone(0)).toBe("danger");
+    expect(scoreTone(49)).toBe("danger");
+    expect(scoreTone(50)).toBe("warning");
+    expect(scoreTone(74)).toBe("warning");
+    expect(scoreTone(75)).toBe("success");
+    expect(scoreTone(100)).toBe("success");
+  });
+
+  it("excludes incomplete, ungraded, and expired attempts and re-ranks dynamically as scores improve", () => {
+    const initial = computeSubjectPerformances([
+      { subject: "English", status: "submitted", score_percent: 25 },
+      { subject: "English", status: "expired", score_percent: null },
+      { subject: "English", status: "in_progress", score_percent: 100 },
+      { subject: "Mathematics", status: "submitted", score_percent: 65 },
+      { subject: "Science", status: "submitted", score_percent: 85 },
+    ]);
+
+    expect(initial).toEqual([
+      { subject: "English", average: 25, count: 1, needsImprovement: true },
+      { subject: "Mathematics", average: 65, count: 1, needsImprovement: true },
+      { subject: "Science", average: 85, count: 1, needsImprovement: false },
+    ]);
+    expect(scoreTone(initial[0]!.average)).toBe("danger");
+    expect(scoreTone(initial[1]!.average)).toBe("warning");
+    expect(scoreTone(initial[2]!.average)).toBe("success");
+
+    const catalog = [
+      {
+        id: "rev-sci",
+        title: "Science Review",
+        subject: "Science",
+        assessment_type: "revision" as const,
+        status: "published" as const,
+        question_count: 5,
+      },
+      {
+        id: "rev-math",
+        title: "Math Review",
+        subject: "Mathematics",
+        assessment_type: "revision" as const,
+        status: "published" as const,
+        question_count: 8,
+      },
+      {
+        id: "rev-eng",
+        title: "English Review",
+        subject: "English",
+        assessment_type: "revision" as const,
+        status: "published" as const,
+        question_count: 6,
+      },
+      {
+        id: "hw-eng",
+        title: "English Homework",
+        subject: "English",
+        assessment_type: "devoir" as const,
+        status: "published" as const,
+        question_count: 6,
+      },
+      {
+        id: "rev-eng-draft",
+        title: "English Draft",
+        subject: "English",
+        assessment_type: "revision" as const,
+        status: "draft" as const,
+        question_count: 6,
+      },
+    ];
+
+    // Only published revisions for weak subjects (<75%), weakest first
+    expect(recommendRevisionsBySubject(catalog, initial).map((r) => r.quiz.id)).toEqual([
+      "rev-eng",
+      "rev-math",
+    ]);
+
+    // English improves from 25% -> 85% average (e.g., new high graded attempt)
+    const improved = computeSubjectPerformances([
+      { subject: "English", status: "submitted", score_percent: 85 },
+      { subject: "Mathematics", status: "submitted", score_percent: 65 },
+      { subject: "Science", status: "submitted", score_percent: 85 },
+    ]);
+    expect(improved[0]).toEqual({
+      subject: "Mathematics",
+      average: 65,
+      count: 1,
+      needsImprovement: true,
+    });
+    expect(recommendRevisionsBySubject(catalog, improved).map((r) => r.quiz.id)).toEqual([
+      "rev-math",
+    ]);
   });
 });
