@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Award, Loader2 } from "lucide-react";
+import { Award, Medal, Trophy } from "lucide-react";
 
 import { Leaderboard } from "@/components/qa/gamification";
 import {
   DataTable,
   PageHeader,
   Panel,
-  ProgressBar,
   SelectField,
   StatusBadge,
   tdCls,
   thCls,
 } from "@/components/qa/kit";
+import { AnimatedProgressBar, StatsEmptyState, StatsSkeletonGrid } from "@/components/qa/stats-ui";
 import { getLeaderboard } from "@/lib/api/analytics";
 import { listTeacherClasses } from "@/lib/api/classes";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -49,6 +49,7 @@ function Classement() {
   });
 
   const rows = leaderboardQuery.data ?? [];
+  const podium = rows.slice(0, 3);
 
   return (
     <>
@@ -57,7 +58,7 @@ function Classement() {
         subtitle={`Mis à jour automatiquement après chaque quiz remis (${POINTS_PER_LEVEL} pts / niveau).`}
       />
       {classes.length > 0 ? (
-        <div className="mb-4 max-w-sm">
+        <div className="mb-5 max-w-sm">
           <SelectField
             id="class-filter"
             label="Classe"
@@ -69,16 +70,49 @@ function Classement() {
       ) : null}
 
       {leaderboardQuery.isLoading ? (
-        <div className="flex items-center gap-2 py-12 text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          Chargement du classement et des niveaux…
-        </div>
+        <StatsSkeletonGrid cards={3} />
+      ) : rows.length === 0 ? (
+        <StatsEmptyState
+          title="Aucun élève classé pour le moment"
+          description="Le classement et les niveaux apparaîtront dès que les élèves auront remis au moins une évaluation notée."
+        />
       ) : (
         <div className="space-y-6">
+          {podium.length > 0 ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {podium.map((student, idx) => (
+                <Link
+                  key={student.student_id}
+                  to="/enseignant/fiche-eleve"
+                  search={{ studentId: student.student_id }}
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                  className="qa-fade-up qa-card-hover block rounded-[14px] border bg-gradient-to-br from-card via-card to-primary-soft/25 p-5 shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusBadge tone={idx === 0 ? "primary" : idx === 1 ? "success" : "neutral"}>
+                      <Medal className="mr-1 size-3.5" /> #{student.rank}
+                    </StatusBadge>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary-text">
+                      <Trophy className="size-3.5" /> Niveau {student.level}
+                    </span>
+                  </div>
+                  <p className="mt-3 truncate text-lg font-bold tracking-tight">
+                    {student.full_name}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                    {student.total_earned_points.toLocaleString("fr-FR")} pts · Moyenne{" "}
+                    {student.average_score} %
+                  </p>
+                </Link>
+              ))}
+            </div>
+          ) : null}
+
           <Leaderboard rows={rows} />
 
           <Panel
             title="Niveaux et progression"
+            className="qa-fade-up"
             action={
               <StatusBadge tone="primary">
                 <Award className="mr-1 size-3.5" /> {POINTS_PER_LEVEL} pts / niveau
@@ -119,7 +153,7 @@ function Classement() {
                       <td className={tdCls}>
                         <div className="flex items-center gap-3">
                           <div className="w-36">
-                            <ProgressBar
+                            <AnimatedProgressBar
                               value={info.progressPercent}
                               label={`Progression de ${s.full_name}`}
                             />
@@ -132,13 +166,6 @@ function Classement() {
                     </tr>
                   );
                 })}
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className={`${tdCls} py-10 text-center text-muted-foreground`}>
-                      Aucun élève classé pour le moment.
-                    </td>
-                  </tr>
-                ) : null}
               </tbody>
             </DataTable>
           </Panel>

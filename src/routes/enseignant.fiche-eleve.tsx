@@ -1,20 +1,20 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Eye, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { Award, Eye, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 
 import {
   AttemptSmartGuardSummaryBadge,
   TeacherAttemptReviewDialog,
 } from "@/components/qa/attempt-answer-review";
+import { StudentEvolutionChart } from "@/components/qa/stats-charts";
+import { AnimatedProgressBar, StatsKpiCard } from "@/components/qa/stats-ui";
 import { Button } from "@/components/ui/button";
 import {
   AssessmentTypeBadge,
   DataTable,
   PageHeader,
   Panel,
-  ProgressBar,
-  StatCard,
   StatusBadge,
   scoreTone,
   statusTone,
@@ -136,6 +136,19 @@ function FicheEleve() {
 
   const strengths = subjectStats.filter((s) => s.average >= 70);
   const weaknesses = [...subjectStats].reverse().filter((s) => s.average < 60);
+  const evolutionChartData = chronologicalGraded.map((a) => {
+    const score = a.score_percent ?? 0;
+    const d = new Date(a.submitted_at ?? a.started_at);
+    const label = Number.isNaN(d.getTime())
+      ? a.quiz_title.slice(0, 10)
+      : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
+    return {
+      label,
+      quizTitle: a.quiz_title,
+      score,
+      note20: percentToOutOfTwenty(score),
+    };
+  });
 
   return (
     <>
@@ -150,30 +163,38 @@ function FicheEleve() {
       />
 
       {/* Informations générales & progression individuelle */}
-      <div className="grid gap-5 sm:grid-cols-3">
-        <StatCard
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatsKpiCard
           label="Moyenne (vos quiz)"
-          value={graded.length > 0 ? `${average} %` : "—"}
-          hint={
-            graded.length > 0
-              ? `${percentToOutOfTwenty(average)} / 20 · ${attempts.length} tentative${attempts.length > 1 ? "s" : ""}`
-              : `${attempts.length} tentative${attempts.length > 1 ? "s" : ""} au total`
-          }
+          numericValue={graded.length > 0 ? average : null}
+          suffix=" %"
+          value="—"
+          icon={TrendingUp}
+          tone="primary"
+          trendLabel={graded.length > 0 ? `${percentToOutOfTwenty(average)} / 20` : undefined}
+          hint={`${attempts.length} tentative${attempts.length > 1 ? "s" : ""} au total`}
+          delayMs={0}
         />
-        <StatCard
+        <StatsKpiCard
           label="Points gagnés"
-          value={student.total_earned_points.toLocaleString("fr-FR")}
+          numericValue={student.total_earned_points}
+          icon={Award}
+          tone="success"
           hint="Cumul des points obtenus"
+          delayMs={60}
         />
-        <StatCard
+        <StatsKpiCard
           label="Niveau"
           value={`Niveau ${levelInfo.level}`}
+          icon={Award}
+          tone="primary"
           hint={`${levelInfo.pointsInCurrentLevel} / ${POINTS_PER_LEVEL} pts · encore ${levelInfo.pointsToNextLevel} pts`}
+          delayMs={120}
         />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Panel title="Informations générales & progression">
+        <Panel title="Informations générales & progression" className="qa-fade-up qa-card-hover">
           <dl className="divide-y text-sm">
             <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
               <dt className="text-muted-foreground">Nom complet</dt>
@@ -199,7 +220,7 @@ function FicheEleve() {
                 {levelInfo.pointsInCurrentLevel} / {POINTS_PER_LEVEL} pts
               </span>
             </div>
-            <ProgressBar
+            <AnimatedProgressBar
               value={levelInfo.progressPercent}
               label={`Progression de ${student.full_name}`}
             />
@@ -208,6 +229,7 @@ function FicheEleve() {
 
         <Panel
           title="Évolution des performances"
+          className="qa-fade-up qa-card-hover"
           action={
             trendDelta !== null ? (
               <StatusBadge
@@ -227,31 +249,12 @@ function FicheEleve() {
             ) : null
           }
         >
-          {chronologicalGraded.length === 0 ? (
+          {evolutionChartData.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Aucune évaluation notée pour tracer l’évolution de cet élève.
             </p>
           ) : (
-            <ul className="space-y-3">
-              {chronologicalGraded.slice(-6).map((item) => {
-                const score = item.score_percent ?? 0;
-                return (
-                  <li key={item.attempt_id}>
-                    <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-                      <span className="truncate font-medium">{item.quiz_title}</span>
-                      <span className="shrink-0 text-muted-foreground tabular-nums">
-                        {score} % ({percentToOutOfTwenty(score)}/20)
-                      </span>
-                    </div>
-                    <ProgressBar
-                      value={score}
-                      tone={scoreTone(score)}
-                      label={`Score ${item.quiz_title}`}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
+            <StudentEvolutionChart data={evolutionChartData} />
           )}
         </Panel>
       </div>
@@ -355,7 +358,7 @@ function FicheEleve() {
                       {h.score_percent} % ({percentToOutOfTwenty(h.score_percent)}/20)
                     </span>
                     <div className="w-20">
-                      <ProgressBar
+                      <AnimatedProgressBar
                         value={h.score_percent}
                         tone={scoreTone(h.score_percent)}
                         label={`Score : ${h.quiz_title}`}

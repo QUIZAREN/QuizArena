@@ -9,10 +9,17 @@ import {
   TeacherAttemptReviewDialog,
 } from "@/components/qa/attempt-answer-review";
 import {
+  AnimatedProgressBar,
+  PeriodFilterPills,
+  StatsEmptyState,
+  StatsSkeletonGrid,
+  filterResultsByPeriod,
+  type StatsPeriod,
+} from "@/components/qa/stats-ui";
+import {
   AssessmentTypeBadge,
   DataTable,
   PageHeader,
-  ProgressBar,
   SelectField,
   StatusBadge,
   scoreTone,
@@ -38,6 +45,7 @@ export const Route = createFileRoute("/enseignant/resultats-eleves")({
 function ResultatsEleves() {
   const { profile } = useAuth();
   const [quizFilter, setQuizFilter] = useState("Tous les quiz");
+  const [period, setPeriod] = useState<StatsPeriod>("all");
   const [reviewTarget, setReviewTarget] = useState<TeacherResultRow | null>(null);
 
   const resultsQuery = useQuery({
@@ -48,7 +56,9 @@ function ResultatsEleves() {
 
   const all = resultsQuery.data ?? [];
   const quizOptions = ["Tous les quiz", ...Array.from(new Set(all.map((r) => r.quiz_title)))];
-  const rows = all.filter((r) => quizFilter === "Tous les quiz" || r.quiz_title === quizFilter);
+  const rows = filterResultsByPeriod(all, period).filter(
+    (r) => quizFilter === "Tous les quiz" || r.quiz_title === quizFilter,
+  );
 
   return (
     <>
@@ -56,25 +66,30 @@ function ResultatsEleves() {
         title="Résultats des élèves"
         subtitle={`${rows.length} tentative${rows.length > 1 ? "s" : ""} affichée${rows.length > 1 ? "s" : ""}`}
       />
-      <div className="mb-4 max-w-sm">
-        <SelectField
-          id="filter-quiz"
-          label="Filtrer par quiz"
-          value={quizFilter}
-          onValueChange={setQuizFilter}
-          options={quizOptions}
-        />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="w-full max-w-sm">
+          <SelectField
+            id="filter-quiz"
+            label="Filtrer par quiz"
+            value={quizFilter}
+            onValueChange={setQuizFilter}
+            options={quizOptions}
+          />
+        </div>
+        <PeriodFilterPills value={period} onChange={setPeriod} />
       </div>
 
       {resultsQuery.isLoading ? (
-        <div className="flex items-center gap-2 py-12 text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          Chargement des résultats…
-        </div>
+        <StatsSkeletonGrid cards={3} />
       ) : resultsQuery.isError ? (
         <p role="alert" className="rounded-[9px] bg-danger-soft px-4 py-3 text-sm text-danger-text">
           {toFrenchErrorMessage(resultsQuery.error)}
         </p>
+      ) : rows.length === 0 ? (
+        <StatsEmptyState
+          title="Aucun résultat trouvé"
+          description="Aucune tentative ne correspond aux filtres choisis."
+        />
       ) : (
         <DataTable minWidth={820}>
           <thead>
@@ -125,7 +140,7 @@ function ResultatsEleves() {
                         {r.score_percent} %
                       </span>
                       <div className="w-24">
-                        <ProgressBar
+                        <AnimatedProgressBar
                           value={r.score_percent}
                           tone={scoreTone(r.score_percent)}
                           label={`Score de ${r.student_name}`}

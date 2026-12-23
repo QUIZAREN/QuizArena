@@ -1,9 +1,20 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { Award, CheckCircle2, TrendingUp } from "lucide-react";
 
-import { PageHeader, Panel, ProgressBar, SelectField, StatCard } from "@/components/qa/kit";
+import { PageHeader, Panel, SelectField } from "@/components/qa/kit";
+import { QuizComparisonChart, QuizDistributionChart } from "@/components/qa/stats-charts";
+import {
+  AnimatedProgressBar,
+  PeriodFilterPills,
+  StatsEmptyState,
+  StatsKpiCard,
+  StatsSkeletonGrid,
+  buildQuizComparisonSeries,
+  filterResultsByPeriod,
+  type StatsPeriod,
+} from "@/components/qa/stats-ui";
 import { getQuizAnalytics, listTeacherResults } from "@/lib/api/analytics";
 import { listTeacherQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -23,6 +34,7 @@ export const Route = createFileRoute("/enseignant/analyses")({
 function Analyses() {
   const { profile } = useAuth();
   const [selectedTitle, setSelectedTitle] = useState("");
+  const [period, setPeriod] = useState<StatsPeriod>("all");
 
   const quizzesQuery = useQuery({
     queryKey: ["teacher", "quizzes", profile?.id],
@@ -45,23 +57,9 @@ function Analyses() {
     enabled: Boolean(profile?.id),
   });
 
-  const byQuiz = new Map<string, { title: string; sum: number; count: number }>();
-  for (const r of resultsQuery.data ?? []) {
-    if (r.status !== "submitted" || r.score_percent === null) continue;
-    const cur = byQuiz.get(r.quiz_id) ?? { title: r.quiz_title, sum: 0, count: 0 };
-    cur.sum += r.score_percent;
-    cur.count += 1;
-    byQuiz.set(r.quiz_id, cur);
-  }
-  const quizProgression = Array.from(byQuiz.entries()).map(([id, info]) => ({
-    quiz_id: id,
-    title: info.title,
-    average: Math.round(info.sum / info.count),
-    count: info.count,
-  }));
-
+  const periodResults = filterResultsByPeriod(resultsQuery.data ?? [], period);
+  const quizComparison = buildQuizComparisonSeries(periodResults);
   const data = analyticsQuery.data;
-  const maxCount = Math.max(1, ...(data?.distribution.map((d) => d.count) ?? [1]));
 
   return (
     <>
@@ -69,27 +67,29 @@ function Analyses() {
         title="Analyses et progression"
         subtitle="Répartition des notes (/20 : 0–9, 10–11, 12–13, 14–15, 16–20), questions difficiles et progression par évaluation."
       />
-      {quizzes.length === 0 ? (
-        <Panel>
-          <p className="text-muted-foreground">Créez un quiz pour afficher ses analyses.</p>
-        </Panel>
+
+      {quizzes.length === 0 && !quizzesQuery.isLoading ? (
+        <StatsEmptyState
+          title="Aucun quiz à analyser"
+          description="Créez et publiez votre premier quiz pour visualiser la répartition des notes et les questions difficiles."
+        />
       ) : (
         <div className="space-y-5">
-          <div className="max-w-md">
-            <SelectField
-              id="quiz-analytics"
-              label="Quiz analysé"
-              value={selectedQuiz?.title ?? ""}
-              onValueChange={setSelectedTitle}
-              options={quizzes.map((q) => q.title)}
-            />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="w-full max-w-md">
+              <SelectField
+                id="quiz-analytics"
+                label="Quiz analysé"
+                value={selectedQuiz?.title ?? ""}
+                onValueChange={setSelectedTitle}
+                options={quizzes.map((q) => q.title)}
+              />
+            </div>
+            <PeriodFilterPills value={period} onChange={setPeriod} />
           </div>
 
           {analyticsQuery.isLoading ? (
-            <div className="flex items-center gap-2 py-12 text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              Calcul des statistiques…
-            </div>
+            <StatsSkeletonGrid cards={3} />
           ) : analyticsQuery.isError || !data ? (
             <p
               role="alert"
@@ -99,61 +99,48 @@ function Analyses() {
             </p>
           ) : (
             <>
-              <div className="grid gap-5 sm:grid-cols-3">
-                <StatCard
+              <div className="grid gap-4 sm:grid-cols-3">
+                <StatsKpiCard
                   label="Copies remises"
-                  value={String(data.submitted_count)}
+                  numericValue={data.submitted_count}
+                  icon={CheckCircle2}
+                  tone="primary"
                   hint={`${data.expired_count} expirée${data.expired_count > 1 ? "s" : ""} · ${data.in_progress_count} en cours`}
+                  delayMs={0}
                 />
-                <StatCard
+                <StatsKpiCard
                   label="Moyenne"
-                  value={data.submitted_count > 0 ? `${data.average_score} %` : "—"}
-                  hint={
+                  numericValue={data.submitted_count > 0 ? data.average_score : null}
+                  suffix=" %"
+                  value="—"
+                  icon={TrendingUp}
+                  tone="primary"
+                  trendLabel={
                     data.submitted_count > 0
-                      ? `${Math.round((data.average_score / 5) * 10) / 10} / 20`
-                      : "Aucune copie notée"
+                      ? `${percentToOutOfTwenty(data.average_score)} / 20`
+                      : undefined
                   }
+                  hint={data.submitted_count > 0 ? "Sur les copies remises" : "Aucune copie notée"}
+                  delayMs={60}
                 />
-                <StatCard
+                <StatsKpiCard
                   label="Taux de réussite"
-                  value={data.submitted_count > 0 ? `${data.pass_rate} %` : "—"}
+                  numericValue={data.submitted_count > 0 ? data.pass_rate : null}
+                  suffix=" %"
+                  value="—"
+                  icon={Award}
+                  tone="success"
                   hint="Selon le seuil du quiz"
+                  delayMs={120}
                 />
               </div>
 
               <div className="grid gap-5 lg:grid-cols-2">
-                <Panel title="Répartition des notes (/20)">
-                  <div
-                    className="flex h-56 items-end gap-3"
-                    role="img"
-                    aria-label={data.distribution.map((d) => `${d.label} : ${d.count}`).join(", ")}
-                  >
-                    {data.distribution.map((d) => (
-                      <div
-                        key={d.label}
-                        className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                      >
-                        <span className="text-sm font-semibold tabular-nums">{d.count}</span>
-                        <div
-                          className="w-full max-w-14 rounded-t-[9px] bg-primary"
-                          style={{ height: `${Math.max(4, (d.count / maxCount) * 78)}%` }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-2 flex gap-3 border-t pt-2">
-                    {data.distribution.map((d) => (
-                      <span
-                        key={d.label}
-                        className="min-w-0 flex-1 text-center text-sm text-muted-foreground"
-                      >
-                        {d.label}
-                      </span>
-                    ))}
-                  </div>
+                <Panel title="Répartition des notes (/20)" className="qa-fade-up qa-card-hover">
+                  <QuizDistributionChart data={data.distribution} />
                 </Panel>
 
-                <Panel title="Questions les plus difficiles">
+                <Panel title="Questions les plus difficiles" className="qa-fade-up qa-card-hover">
                   {data.question_stats.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Aucune question associée.</p>
                   ) : (
@@ -166,9 +153,9 @@ function Analyses() {
                               {h.error_rate} % d’erreurs
                             </span>
                           </div>
-                          <ProgressBar
+                          <AnimatedProgressBar
                             value={h.error_rate}
-                            tone="warning"
+                            tone={h.error_rate >= 60 ? "danger" : "warning"}
                             label={`Taux d’erreurs : ${h.prompt}`}
                           />
                         </li>
@@ -178,30 +165,36 @@ function Analyses() {
                 </Panel>
               </div>
 
-              <Panel title="Progression de la classe par évaluation">
-                {quizProgression.length === 0 ? (
+              <Panel
+                title="Progression de la classe par évaluation"
+                className="qa-fade-up qa-card-hover"
+              >
+                {quizComparison.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Aucune copie notée pour comparer la progression entre évaluations.
+                    Aucune copie notée pour comparer la progression sur cette période.
                   </p>
                 ) : (
-                  <ul className="space-y-4">
-                    {quizProgression.map((qp) => (
-                      <li key={qp.quiz_id}>
-                        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                          <span className="min-w-0 font-medium">{qp.title}</span>
-                          <span className="shrink-0 text-muted-foreground tabular-nums">
-                            {qp.average} % ({percentToOutOfTwenty(qp.average)}/20) · {qp.count}{" "}
-                            copie
-                            {qp.count > 1 ? "s" : ""}
-                          </span>
-                        </div>
-                        <ProgressBar
-                          value={qp.average}
-                          label={`Moyenne de la classe : ${qp.title}`}
-                        />
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="space-y-6">
+                    <QuizComparisonChart data={quizComparison} />
+                    <ul className="space-y-3 border-t pt-4">
+                      {quizComparison.map((qp) => (
+                        <li key={qp.quizId}>
+                          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                            <span className="min-w-0 font-medium">{qp.title}</span>
+                            <span className="shrink-0 text-muted-foreground tabular-nums">
+                              {qp.average} % ({percentToOutOfTwenty(qp.average)}/20) ·{" "}
+                              {qp.submittedCount} copie{qp.submittedCount > 1 ? "s" : ""}
+                            </span>
+                          </div>
+                          <AnimatedProgressBar
+                            value={qp.average}
+                            tone={qp.average >= 50 ? "primary" : "warning"}
+                            label={`Moyenne de la classe : ${qp.title}`}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </Panel>
             </>
