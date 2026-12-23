@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Eye, Loader2 } from "lucide-react";
+import { Eye, Loader2, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -148,11 +148,22 @@ function ResultatsEleves() {
                       : ""}
                 </td>
                 <td className={`${tdCls} text-right`}>
-                  {r.status === "submitted" ? (
-                    <Button size="sm" variant="outline" onClick={() => setReviewTarget(r)}>
-                      <Eye /> Voir la copie
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button asChild size="sm" variant="ghost">
+                      <Link
+                        to="/enseignant/fiche-eleve"
+                        search={{ studentId: r.student_id }}
+                        aria-label={`Ouvrir la fiche de ${r.student_name}`}
+                      >
+                        <User /> Fiche
+                      </Link>
                     </Button>
-                  ) : null}
+                    {r.status === "submitted" ? (
+                      <Button size="sm" variant="outline" onClick={() => setReviewTarget(r)}>
+                        <Eye /> Voir la copie
+                      </Button>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ))}

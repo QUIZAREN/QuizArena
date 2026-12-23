@@ -107,6 +107,11 @@ function FicheEleve() {
       <PageHeader
         title={student.full_name}
         subtitle={`${student.grade_level ?? "—"} · ${graded.length} tentative${graded.length > 1 ? "s" : ""} notée${graded.length > 1 ? "s" : ""} dans vos quiz`}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/enseignant/resultats-eleves">← Résultats des élèves</Link>
+          </Button>
+        }
       />
       <div className="grid gap-5 sm:grid-cols-3">
         <StatCard
