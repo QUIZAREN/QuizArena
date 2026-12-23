@@ -1,7 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import {
   Activity,
-  Award,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -15,7 +14,6 @@ import {
   PlusCircle,
   Trophy,
   Upload,
-  User,
   Users,
 } from "lucide-react";
 
@@ -57,9 +55,7 @@ function TeacherLayout() {
         { to: "/enseignant/resultats", label: dict.nav.teacher.resultsHome, icon: BarChart3 },
         { to: "/enseignant/resultats-eleves", label: dict.nav.teacher.studentResults, icon: Users },
         { to: "/enseignant/analyses", label: dict.nav.teacher.analytics, icon: PieChart },
-        { to: "/enseignant/fiche-eleve", label: dict.nav.teacher.studentProfile, icon: User },
         { to: "/enseignant/classement", label: dict.nav.teacher.leaderboard, icon: Trophy },
-        { to: "/enseignant/succes", label: dict.nav.teacher.levels, icon: Award },
         { to: "/enseignant/export", label: dict.nav.teacher.export, icon: Download },
       ],
     },
