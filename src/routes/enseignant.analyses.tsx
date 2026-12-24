@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Award, CheckCircle2, TrendingUp } from "lucide-react";
+import { Award, CheckCircle2, PieChart, TrendingUp } from "lucide-react";
 
-import { PageHeader, Panel } from "@/components/qa/kit";
+import { Panel } from "@/components/qa/kit";
 import { QuizComparisonChart, QuizDistributionChart } from "@/components/qa/stats-charts";
 import {
   AnimatedProgressBar,
@@ -16,6 +16,7 @@ import {
   filterResultsByPeriod,
   type StatsPeriod,
 } from "@/components/qa/stats-ui";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -76,7 +77,10 @@ function Analyses() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={PieChart}
+        accent="violet"
+        eyebrow="Statistiques de la classe"
         title="Analyses et progression"
         subtitle="Répartition des notes (/20 : 0–9, 10–11, 12–13, 14–15, 16–20), questions difficiles et progression par évaluation."
       />

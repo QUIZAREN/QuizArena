@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { Download, Loader2, Search, Trash2 } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  Download,
+  FileText,
+  Flame,
+  Library,
+  Loader2,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -9,12 +19,12 @@ import { Input } from "@/components/ui/input";
 import {
   DataTable,
   FilterPills,
-  PageHeader,
   StatusBadge,
   tdCls,
   thCls,
   type Tone,
 } from "@/components/qa/kit";
+import { subjectStripeClass, TeacherHero, TeacherStatCard } from "@/components/qa/teacher-fx";
 import { deleteQuestion, listTeacherQuestions } from "@/lib/api/questions";
 import { djangoTeacherApi } from "@/lib/api/django-teacher";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -23,6 +33,7 @@ import { DIFFICULTY_LABELS, SOURCE_LABELS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { searchText } from "@/lib/search";
 import { seo } from "@/lib/seo";
+import { cn } from "@/lib/utils";
 
 type BankSearch = { matiere?: string; q?: string };
 
@@ -54,6 +65,7 @@ function Banque() {
   const matiere = search.matiere ?? "Toutes";
   const q = search.q ?? "";
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [difficultyFilter, setDifficultyFilter] = useState<string>("Toutes");
 
   const questionsQuery = useQuery({
     queryKey: ["teacher", "questions", profile?.id],
@@ -76,6 +88,9 @@ function Banque() {
 
   const all = questionsQuery.data ?? [];
   const subjects = ["Toutes", ...Array.from(new Set(all.map((b) => b.subject)))];
+  const easyCount = all.filter((b) => b.difficulty === "facile").length;
+  const mediumCount = all.filter((b) => b.difficulty === "moyen").length;
+  const hardCount = all.filter((b) => b.difficulty === "difficile").length;
 
   const update = (nextMatiere: string, nextQ: string) => {
     const next: BankSearch = {};
@@ -87,22 +102,27 @@ function Banque() {
   const needle = q.trim().toLowerCase();
   const rows = all.filter((b) => {
     const correctLabel = b.choices.find((c) => c.is_correct)?.label ?? "";
+    const diffLabel = DIFFICULTY_LABELS[b.difficulty];
     return (
       (matiere === "Toutes" || b.subject === matiere) &&
+      (difficultyFilter === "Toutes" || diffLabel === difficultyFilter) &&
       (!needle || `${b.prompt} ${correctLabel}`.toLowerCase().includes(needle))
     );
   });
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={Library}
+        accent="emerald"
+        eyebrow="Ressources réutilisables"
         title="Banque de questions"
-        subtitle={`${all.length} question${all.length > 1 ? "s" : ""} réutilisable${all.length > 1 ? "s" : ""} dans vos quiz.`}
+        subtitle={`${all.length} question${all.length > 1 ? "s" : ""} prête${all.length > 1 ? "s" : ""} à être réutilisée${all.length > 1 ? "s" : ""} ou exportée${all.length > 1 ? "s" : ""} en CSV / JSON.`}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             <Button
-              variant="outline"
               size="sm"
+              className="border border-white/25 bg-white/18 text-white hover:bg-white/28"
               onClick={async () => {
                 try {
                   const blob = await djangoTeacherApi.exportQuestionsBlob("csv");
@@ -116,8 +136,8 @@ function Banque() {
               <Download className="size-4" /> Export CSV
             </Button>
             <Button
-              variant="outline"
               size="sm"
+              className="bg-white text-emerald-700 shadow-sm hover:bg-white/92"
               onClick={async () => {
                 try {
                   const blob = await djangoTeacherApi.exportQuestionsBlob("json");
@@ -130,22 +150,70 @@ function Banque() {
             >
               <Download className="size-4" /> Export JSON
             </Button>
-          </div>
+          </>
         }
       />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <FilterPills
-          label="Filtrer par matière"
-          options={subjects}
-          value={matiere}
-          onChange={(v) => update(v, q)}
+
+      <div className="qa-stagger mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <TeacherStatCard
+          label="Total"
+          value={String(all.length)}
+          icon={Library}
+          accent="indigo"
+          active={difficultyFilter === "Toutes"}
+          onClick={() => setDifficultyFilter("Toutes")}
         />
-        <div className="relative w-full sm:w-64">
+        <TeacherStatCard
+          label="Faciles"
+          value={String(easyCount)}
+          icon={Sparkles}
+          accent="emerald"
+          active={difficultyFilter === "Facile"}
+          onClick={() => setDifficultyFilter("Facile")}
+        />
+        <TeacherStatCard
+          label="Moyennes"
+          value={String(mediumCount)}
+          icon={Flame}
+          accent="amber"
+          active={difficultyFilter === "Moyen"}
+          onClick={() => setDifficultyFilter("Moyen")}
+        />
+        <TeacherStatCard
+          label="Difficiles"
+          value={String(hardCount)}
+          icon={Flame}
+          accent="rose"
+          active={difficultyFilter === "Difficile"}
+          onClick={() => setDifficultyFilter("Difficile")}
+        />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterPills
+            label="Filtrer par matière"
+            options={subjects}
+            value={matiere}
+            onChange={(v) => update(v, q)}
+          />
+          <Button asChild variant="outline" size="sm" className="rounded-full">
+            <Link to="/enseignant/importer">
+              <Upload className="size-3.5" /> Importer
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="rounded-full">
+            <Link to="/enseignant/pdf">
+              <FileText className="size-3.5" /> Depuis PDF
+            </Link>
+          </Button>
+        </div>
+        <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Rechercher une question"
-            placeholder="Rechercher une question"
-            className="pl-9"
+            placeholder="Rechercher une question…"
+            className="rounded-full bg-card pl-9"
             value={q}
             onChange={(e) => update(matiere, e.target.value)}
           />
@@ -164,7 +232,7 @@ function Banque() {
       ) : (
         <DataTable minWidth={720}>
           <thead>
-            <tr>
+            <tr className="bg-muted/40">
               <th className={thCls}>Question</th>
               <th className={thCls}>Matière</th>
               <th className={thCls}>Difficulté</th>
@@ -179,20 +247,32 @@ function Banque() {
               const correctLabel = b.choices.find((c) => c.is_correct)?.label ?? "—";
               const diffLabel = DIFFICULTY_LABELS[b.difficulty];
               return (
-                <tr key={b.id}>
+                <tr key={b.id} className="transition-colors hover:bg-emerald-500/5">
                   <td className={tdCls}>
-                    <span className="block font-medium">{b.prompt}</span>
+                    <span className="block font-semibold">{b.prompt}</span>
                     <span className="block text-sm text-muted-foreground">
-                      Réponse : {correctLabel} · {b.points} pt{b.points > 1 ? "s" : ""}
+                      Réponse : <strong className="text-foreground/85">{correctLabel}</strong> ·{" "}
+                      {b.points} pt{b.points > 1 ? "s" : ""}
                     </span>
                   </td>
-                  <td className={tdCls}>{b.subject}</td>
+                  <td className={tdCls}>
+                    <span
+                      className={cn(
+                        "inline-flex rounded-full border-l-3 px-2.5 py-0.5 text-xs font-semibold",
+                        subjectStripeClass(b.subject),
+                      )}
+                    >
+                      {b.subject}
+                    </span>
+                  </td>
                   <td className={tdCls}>
                     <StatusBadge tone={difficultyTone[diffLabel] ?? "neutral"}>
                       {diffLabel}
                     </StatusBadge>
                   </td>
-                  <td className={`${tdCls} text-muted-foreground`}>{SOURCE_LABELS[b.source]}</td>
+                  <td className={`${tdCls} text-sm text-muted-foreground`}>
+                    {SOURCE_LABELS[b.source]}
+                  </td>
                   <td className={`${tdCls} text-right`}>
                     <Button
                       variant="ghost"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, Globe, Loader2, RefreshCw } from "lucide-react";
+import { CheckCircle2, Globe, Library, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -18,13 +18,13 @@ import {
 import {
   DataTable,
   FilterPills,
-  PageHeader,
   Panel,
   SelectField,
   StatusBadge,
   tdCls,
   thCls,
 } from "@/components/qa/kit";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import {
   djangoTeacherApi,
   type OpenTriviaCategory,
@@ -35,6 +35,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { DIFFICULTY_LABELS, SUBJECTS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { seo } from "@/lib/seo";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/enseignant/questions-pretes")({
   head: () =>
@@ -141,36 +142,56 @@ function QuestionsPretes() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={Sparkles}
+        accent="cyan"
+        eyebrow="Sources externes"
         title="Questions prêtes & Open Trivia DB"
-        subtitle="Récupérez des questions externes via l’API Open Trivia DB (Django) ou la bibliothèque partagée."
+        subtitle="Récupérez des questions externes via l’API Open Trivia DB ou piochez dans la bibliothèque partagée."
         actions={
           <div className="flex items-center gap-2">
             {live !== null ? (
-              <StatusBadge tone={live ? "success" : "warning"}>
-                <Globe className="mr-1 size-3.5" />
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-sm",
+                  live
+                    ? "bg-emerald-400/95 text-emerald-950"
+                    : "bg-amber-300/95 text-amber-950",
+                )}
+              >
+                <Globe className="size-3.5" />
                 {live ? "Open Trivia DB en ligne" : "API hors ligne"}
-              </StatusBadge>
+              </span>
             ) : null}
           </div>
         }
       />
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        <Button
-          variant={tab === "opentdb" ? "default" : "outline"}
-          size="sm"
+      <div className="mb-5 inline-flex flex-wrap gap-2 rounded-full border bg-card p-1.5 shadow-xs">
+        <button
+          type="button"
           onClick={() => setTab("opentdb")}
+          className={cn(
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition-all",
+            tab === "opentdb"
+              ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          API Open Trivia DB
-        </Button>
-        <Button
-          variant={tab === "library" ? "default" : "outline"}
-          size="sm"
+          <Globe className="size-4" /> API Open Trivia DB
+        </button>
+        <button
+          type="button"
           onClick={() => setTab("library")}
+          className={cn(
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition-all",
+            tab === "library"
+              ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          Bibliothèque partagée
-        </Button>
+          <Library className="size-4" /> Bibliothèque partagée
+        </button>
       </div>
 
       {tab === "opentdb" ? (
@@ -245,15 +266,29 @@ function QuestionsPretes() {
 
           {fetched.length > 0 ? (
             <Panel
+              className="qa-pop-in border-t-4 border-t-sky-500"
               title={`Relecture avant import (${selectedTrivia.length}/${fetched.length} sélectionnées)`}
               action={
-                <Button
-                  size="sm"
-                  disabled={selectedTrivia.length === 0}
-                  onClick={() => void handleImportTrivia()}
-                >
-                  Importer la sélection
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const allSelected = selectedTrivia.length === fetched.length;
+                      setFetched((prev) => prev.map((p) => ({ ...p, selected: !allSelected })));
+                    }}
+                  >
+                    {selectedTrivia.length === fetched.length ? "Tout désélectionner" : "Tout sélectionner"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white hover:from-sky-700 hover:to-indigo-700"
+                    disabled={selectedTrivia.length === 0}
+                    onClick={() => void handleImportTrivia()}
+                  >
+                    Importer la sélection ({selectedTrivia.length})
+                  </Button>
+                </div>
               }
             >
               <ul className="space-y-3">
