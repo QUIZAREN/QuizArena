@@ -9,7 +9,7 @@ This document describes how a student takes a quiz on QuizArena, using two UML d
  
 ## 1. Sequence Diagram: Student Takes a Quiz
  
-![Sequence diagram of a student selecting, starting and submitting a quiz](sequence-diagram.png)
+![Sequence diagram of a student selecting, starting and submitting a quiz](diagram/sequence-diagram.png)
  
 ### Participants
  
