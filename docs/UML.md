@@ -57,7 +57,7 @@ The `ALT` block shows two alternative outcomes:
  
 ## 2. State Diagram: Life Cycle of a Quiz Attempt
  
-![State diagram of a quiz attempt](diagrams/state-diagram.png)
+![State diagram of a quiz attempt](diagram/state-diagram.png)
  
 ### States
  
