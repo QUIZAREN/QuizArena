@@ -12,6 +12,24 @@ export async function getCurrentProfile(userId: string): Promise<ProfileRow | nu
   return data;
 }
 
+export async function updateOwnProfile(
+  userId: string,
+  patch: { full_name: string; subject: string | null },
+): Promise<ProfileRow> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({
+      full_name: patch.full_name.trim(),
+      subject: patch.subject,
+    })
+    .eq("id", userId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
+}
+
 export async function signInWithEmail(email: string, password: string) {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.auth.signInWithPassword({

@@ -1,25 +1,22 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Loader2, Minus, PencilLine, Plus, Rocket, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  AssessmentTypeBadge,
-  PageHeader,
-  Panel,
-  SelectField,
-  TextField,
-} from "@/components/qa/kit";
+import { AssessmentTypeBadge, Panel, SelectField } from "@/components/qa/kit";
+import { subjectStripeClass, TeacherHero } from "@/components/qa/teacher-fx";
+import { listTeacherClasses } from "@/lib/api/classes";
 import {
   createQuestionWithChoices,
   listTeacherQuestions,
   updateQuestionWithChoices,
 } from "@/lib/api/questions";
+import { djangoTeacherApi, getSyncedDjangoQuizId } from "@/lib/api/django-teacher";
 import {
   attachQuestionToQuiz,
   getTeacherQuizDetail,
@@ -75,6 +72,12 @@ function Editeur() {
   const bankQuery = useQuery({
     queryKey: ["teacher", "questions", profile?.id],
     queryFn: () => listTeacherQuestions(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const classesQuery = useQuery({
+    queryKey: ["teacher", "classes", profile?.id],
+    queryFn: () => listTeacherClasses(profile!.id),
     enabled: Boolean(profile?.id),
   });
 
@@ -192,7 +195,33 @@ function Editeur() {
   });
 
   const publishMutation = useMutation({
-    mutationFn: publishQuiz,
+    mutationFn: async (id: string) => {
+      const detail = detailQuery.data;
+      if (
+        detail &&
+        detail.quiz.assessment_type !== "revision" &&
+        detail.class_ids.length === 0 &&
+        detail.student_ids.length === 0
+      ) {
+        throw new Error(
+          "Aucun groupe enregistré. Ouvrez « Paramètres », choisissez un groupe et enregistrez.",
+        );
+      }
+      await publishQuiz(id);
+
+      if (detail?.quiz.assessment_type !== "test") return;
+      const { groups } = await djangoTeacherApi.listGroups().catch(() => ({ groups: [] }));
+      let djangoIds = groups.flatMap((g) => getSyncedDjangoQuizId(`${id}:${g.id}`) || []);
+      if (djangoIds.length === 0) {
+        const legacy = getSyncedDjangoQuizId(id);
+        if (legacy) djangoIds = [legacy];
+      }
+      await Promise.all(
+        djangoIds.map((djangoId) =>
+          djangoTeacherApi.updateQuiz(djangoId, { status: "published" }).catch(() => undefined),
+        ),
+      );
+    },
     onSuccess: () => {
       toast.success("Quiz publié !");
       invalidate();
@@ -204,9 +233,12 @@ function Editeur() {
     const quizzes = quizzesQuery.data ?? [];
     return (
       <>
-        <PageHeader
+        <TeacherHero
+          icon={PencilLine}
+          accent="violet"
+          eyebrow="Atelier de création"
           title="Éditeur de questions"
-          subtitle="Sélectionnez un quiz pour ajouter ou modifier ses questions."
+          subtitle="Sélectionnez un quiz ci-dessous pour ajouter, modifier ou réorganiser ses questions."
         />
         {quizzesQuery.isLoading ? (
           <div className="flex items-center gap-2 py-8 text-muted-foreground">
@@ -221,22 +253,24 @@ function Editeur() {
             </Button>
           </Panel>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="qa-stagger grid gap-4 sm:grid-cols-2">
             {quizzes.map((q) => (
-              <Panel key={q.id}>
+              <Panel
+                key={q.id}
+                className={cn("qa-lift border-l-4 transition-colors", subjectStripeClass(q.subject))}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <AssessmentTypeBadge type={q.assessment_type} />
-                  <span className="text-sm text-muted-foreground">
-                    {q.question_count} questions
+                  <span className="rounded-full bg-card/85 px-2.5 py-0.5 text-xs font-bold tabular-nums text-foreground">
+                    {q.question_count} question{q.question_count > 1 ? "s" : ""}
                   </span>
                 </div>
-                <h2 className="mt-3 font-semibold">{q.title}</h2>
+                <h2 className="mt-3 text-base font-bold text-foreground">{q.title}</h2>
                 <p className="text-sm text-muted-foreground">
-                  {q.subject} · {q.grade_level}
+                  {q.subject}
                 </p>
                 <Button
-                  className="mt-4 w-full"
-                  variant="outline"
+                  className="mt-4 w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700"
                   onClick={() => void navigate({ to: ".", search: { quizId: q.id } })}
                 >
                   Ouvrir l’éditeur
@@ -266,29 +300,61 @@ function Editeur() {
     );
   }
 
-  const { quiz, questions } = detailQuery.data;
+  const { quiz, questions, class_ids } = detailQuery.data;
+  const groupNames = (classesQuery.data ?? [])
+    .filter((c) => class_ids.includes(c.id))
+    .map((c) => c.name)
+    .join(", ");
   const attachedIds = new Set(questions.map((q) => q.id));
   const reusableBank = (bankQuery.data ?? []).filter((q) => !attachedIds.has(q.id));
 
+  const totalQuizPoints = questions.reduce((sum, q) => sum + Number(q.quiz_points || 0), 0);
+
+  const currentPoints = Number(points) || 0;
+  const pointOptions = [
+    ...new Set(
+      [
+        1,
+        2,
+        3,
+        5,
+        quiz.points_per_question_default,
+        ...questions.map((q) => q.quiz_points),
+        currentPoints,
+      ].map(Number),
+    ),
+  ]
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+
   return (
     <>
-      <PageHeader
-        title="Éditeur de questions"
-        subtitle={`${quiz.title} · ${questions.length} question${questions.length > 1 ? "s" : ""}`}
+      <TeacherHero
+        icon={PencilLine}
+        accent="violet"
+        eyebrow={quiz.subject}
+        title={quiz.title}
+        subtitle={`${questions.length} question${questions.length > 1 ? "s" : ""} · ${totalQuizPoints} point${totalQuizPoints > 1 ? "s" : ""} au total${groupNames ? ` · Groupes : ${groupNames}` : ""}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AssessmentTypeBadge type={quiz.assessment_type} />
-            <Button asChild variant="outline">
+            <Button
+              asChild
+              size="sm"
+              className="border border-white/25 bg-white/18 text-white hover:bg-white/28"
+            >
               <Link to="/enseignant/nouveau-quiz" search={{ quizId: quiz.id }}>
-                Paramètres
+                <Settings className="size-4" /> Paramètres
               </Link>
             </Button>
             {quiz.status === "draft" ? (
               <Button
+                size="sm"
+                className="bg-white text-violet-700 shadow-sm hover:bg-white/92"
                 disabled={publishMutation.isPending}
                 onClick={() => publishMutation.mutate(quiz.id)}
               >
-                Publier
+                <Rocket className="size-4" /> Publier
               </Button>
             ) : null}
           </div>
@@ -318,14 +384,26 @@ function Editeur() {
                     <div
                       key={k}
                       className={cn(
-                        "flex items-center gap-3 rounded-[9px] border px-3 py-2",
-                        correctIdx === k && "border-success bg-success-soft",
+                        "flex items-center gap-3 rounded-[11px] border px-3 py-2 transition-all",
+                        correctIdx === k
+                          ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/25"
+                          : "bg-card hover:bg-muted/35",
                       )}
                     >
+                      <span
+                        className={cn(
+                          "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                          correctIdx === k
+                            ? "bg-emerald-500 text-white"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {String.fromCharCode(65 + k)}
+                      </span>
                       <input
                         type="radio"
                         name="correcte"
-                        className="size-4 shrink-0 accent-primary"
+                        className="size-4 shrink-0 accent-emerald-600"
                         aria-label={`Réponse ${k + 1} correcte`}
                         checked={correctIdx === k}
                         onChange={() => setCorrectIdx(k)}
@@ -338,6 +416,9 @@ function Editeur() {
                           setChoices((prev) => prev.map((o, j) => (j === k ? e.target.value : o)))
                         }
                       />
+                      {correctIdx === k ? (
+                        <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -352,14 +433,56 @@ function Editeur() {
               </fieldset>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  id="points"
-                  label="Points"
-                  type="number"
-                  min={1}
-                  value={points}
-                  onChange={(e) => setPoints(e.target.value)}
-                />
+                <div className="space-y-1.5">
+                  <Label htmlFor="points">Points</Label>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Retirer un point"
+                      disabled={currentPoints <= 1}
+                      onClick={() => setPoints(String(Math.max(1, currentPoints - 1)))}
+                    >
+                      <Minus />
+                    </Button>
+                    <Input
+                      id="points"
+                      type="number"
+                      min={1}
+                      className="text-center"
+                      value={points}
+                      onChange={(e) => setPoints(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label="Ajouter un point"
+                      onClick={() => setPoints(String(currentPoints + 1))}
+                    >
+                      <Plus />
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {pointOptions.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        aria-pressed={currentPoints === p}
+                        onClick={() => setPoints(String(p))}
+                        className={cn(
+                          "cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+                          currentPoints === p
+                            ? "border-violet-500 bg-violet-500 text-white"
+                            : "bg-card text-muted-foreground hover:bg-muted",
+                        )}
+                      >
+                        {p} pt{p > 1 ? "s" : ""}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <SelectField
                   id="difficulte"
                   label="Difficulté"

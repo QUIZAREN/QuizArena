@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Award, CheckCircle2, TrendingUp } from "lucide-react";
+import { Award, CheckCircle2, PieChart, TrendingUp } from "lucide-react";
 
-import { PageHeader, Panel } from "@/components/qa/kit";
+import { Panel } from "@/components/qa/kit";
 import { QuizComparisonChart, QuizDistributionChart } from "@/components/qa/stats-charts";
 import {
   AnimatedProgressBar,
@@ -12,10 +12,12 @@ import {
   StatsKpiCard,
   StatsSkeletonGrid,
   buildQuizComparisonSeries,
+  buildQuizPeriodSummary,
   computeMaxGradeOutOfTwenty,
   filterResultsByPeriod,
   type StatsPeriod,
 } from "@/components/qa/stats-ui";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -70,13 +72,30 @@ function Analyses() {
   const periodResults = filterResultsByPeriod(resultsQuery.data ?? [], period);
   const quizComparison = buildQuizComparisonSeries(periodResults);
   const data = analyticsQuery.data;
+  const periodSummary =
+    selectedQuiz && period !== "all"
+      ? buildQuizPeriodSummary(periodResults, selectedQuiz.id)
+      : null;
+  const submittedCount = periodSummary
+    ? periodSummary.submittedCount
+    : (data?.submitted_count ?? 0);
+  const expiredCount = periodSummary ? periodSummary.expiredCount : (data?.expired_count ?? 0);
+  const inProgressCount = data?.in_progress_count ?? 0;
+  const averageScore = periodSummary ? periodSummary.averageScore : (data?.average_score ?? 0);
+  const distribution = periodSummary ? periodSummary.distribution : (data?.distribution ?? []);
   const maxGrade = selectedQuiz
-    ? computeMaxGradeOutOfTwenty(resultsQuery.data ?? [], selectedQuiz.id)
+    ? computeMaxGradeOutOfTwenty(
+        period === "all" ? (resultsQuery.data ?? []) : periodResults,
+        selectedQuiz.id,
+      )
     : null;
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={PieChart}
+        accent="violet"
+        eyebrow="Statistiques de la classe"
         title="Analyses et progression"
         subtitle="Répartition des notes (/20 : 0–9, 10–11, 12–13, 14–15, 16–20), questions difficiles et progression par évaluation."
       />
@@ -88,20 +107,26 @@ function Analyses() {
         />
       ) : (
         <div className="space-y-5">
-          <div className="w-full max-w-md space-y-1.5">
-            <Label htmlFor="quiz-analytics">Quiz analysé (vos quiz uniquement)</Label>
-            <Select value={selectedQuiz?.id ?? ""} onValueChange={setSelectedQuizId}>
-              <SelectTrigger id="quiz-analytics" className="h-10 rounded-[9px] bg-card text-[15px]">
-                <SelectValue placeholder="Sélectionner un quiz" />
-              </SelectTrigger>
-              <SelectContent>
-                {quizzes.map((q) => (
-                  <SelectItem key={q.id} value={q.id}>
-                    {q.title} ({q.submitted_count} copie{q.submitted_count > 1 ? "s" : ""})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="w-full max-w-md space-y-1.5">
+              <Label htmlFor="quiz-analytics">Quiz analysé (vos quiz uniquement)</Label>
+              <Select value={selectedQuiz?.id ?? ""} onValueChange={setSelectedQuizId}>
+                <SelectTrigger
+                  id="quiz-analytics"
+                  className="h-10 rounded-[9px] bg-card text-[15px]"
+                >
+                  <SelectValue placeholder="Sélectionner un quiz" />
+                </SelectTrigger>
+                <SelectContent>
+                  {quizzes.map((q) => (
+                    <SelectItem key={q.id} value={q.id}>
+                      {q.title} ({q.submitted_count} copie{q.submitted_count > 1 ? "s" : ""})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <PeriodFilterPills value={period} onChange={setPeriod} />
           </div>
 
           {analyticsQuery.isLoading ? (
@@ -118,25 +143,23 @@ function Analyses() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <StatsKpiCard
                   label="Copies remises"
-                  numericValue={data.submitted_count}
+                  numericValue={submittedCount}
                   icon={CheckCircle2}
                   tone="primary"
-                  hint={`${data.expired_count} expirée${data.expired_count > 1 ? "s" : ""} · ${data.in_progress_count} en cours`}
+                  hint={`${expiredCount} expirée${expiredCount > 1 ? "s" : ""} · ${inProgressCount} en cours`}
                   delayMs={0}
                 />
                 <StatsKpiCard
                   label="Moyenne"
-                  numericValue={data.submitted_count > 0 ? data.average_score : null}
+                  numericValue={submittedCount > 0 ? averageScore : null}
                   suffix=" %"
                   value="—"
                   icon={TrendingUp}
                   tone="primary"
                   trendLabel={
-                    data.submitted_count > 0
-                      ? `${percentToOutOfTwenty(data.average_score)} / 20`
-                      : undefined
+                    submittedCount > 0 ? `${percentToOutOfTwenty(averageScore)} / 20` : undefined
                   }
-                  hint={data.submitted_count > 0 ? "Sur les copies remises" : "Aucune copie notée"}
+                  hint={submittedCount > 0 ? "Sur les copies remises" : "Aucune copie notée"}
                   delayMs={60}
                 />
                 <StatsKpiCard
@@ -156,20 +179,21 @@ function Analyses() {
 
               <div className="grid gap-5 lg:grid-cols-2">
                 <Panel title="Répartition des notes (/20)" className="qa-fade-up qa-card-hover">
-                  {data.submitted_count === 0 ? (
+                  {submittedCount === 0 ? (
                     <p className="py-10 text-center text-sm text-muted-foreground">
-                      Aucun élève n’a encore remis cette épreuve.
+                      Aucun élève n’a encore remis cette épreuve
+                      {period !== "all" ? " sur cette période" : ""}.
                     </p>
                   ) : (
-                    <QuizDistributionChart data={data.distribution} />
+                    <QuizDistributionChart data={distribution} />
                   )}
                 </Panel>
 
                 <Panel title="Questions les plus difficiles" className="qa-fade-up qa-card-hover">
-                  {data.submitted_count === 0 ? (
+                  {submittedCount === 0 ? (
                     <p className="py-10 text-center text-sm text-muted-foreground">
-                      Aucune copie remise : les taux d’erreurs apparaîtront après les premières
-                      soumissions.
+                      Aucune copie remise{period !== "all" ? " sur cette période" : ""} : les taux
+                      d’erreurs apparaîtront après les premières soumissions.
                     </p>
                   ) : data.question_stats.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Aucune question associée.</p>
@@ -198,7 +222,6 @@ function Analyses() {
               <Panel
                 title="Progression de la classe par évaluation"
                 className="qa-fade-up qa-card-hover"
-                action={<PeriodFilterPills value={period} onChange={setPeriod} />}
               >
                 {quizComparison.length === 0 ? (
                   <p className="text-sm text-muted-foreground">

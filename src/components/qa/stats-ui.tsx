@@ -440,3 +440,53 @@ export function computeMaxGradeOutOfTwenty(
     maxGrade20: percentToOutOfTwenty(maxScorePercent),
   };
 }
+
+export interface QuizPeriodSummary {
+  submittedCount: number;
+  expiredCount: number;
+  averageScore: number;
+  distribution: {
+    label: string;
+    min_percent: number;
+    max_percent: number;
+    count: number;
+  }[];
+}
+
+export function buildQuizPeriodSummary(
+  rows: readonly TeacherResultRow[],
+  quizId: string,
+): QuizPeriodSummary {
+  const quizRows = rows.filter((r) => r.quiz_id === quizId);
+  const submitted = quizRows.filter((r) => r.status === "submitted" && r.score_percent !== null);
+  const expiredCount = quizRows.filter((r) => r.status === "expired").length;
+  const submittedCount = submitted.length;
+  const averageScore =
+    submittedCount > 0
+      ? Math.round(submitted.reduce((sum, r) => sum + (r.score_percent ?? 0), 0) / submittedCount)
+      : 0;
+
+  const bands = [
+    { label: "0–9", min_percent: 0, max_percent: 49, count: 0 },
+    { label: "10–11", min_percent: 50, max_percent: 59, count: 0 },
+    { label: "12–13", min_percent: 60, max_percent: 69, count: 0 },
+    { label: "14–15", min_percent: 70, max_percent: 79, count: 0 },
+    { label: "16–20", min_percent: 80, max_percent: 100, count: 0 },
+  ];
+
+  for (const r of submitted) {
+    const score = r.score_percent ?? 0;
+    if (score < 50) bands[0]!.count += 1;
+    else if (score < 60) bands[1]!.count += 1;
+    else if (score < 70) bands[2]!.count += 1;
+    else if (score < 80) bands[3]!.count += 1;
+    else bands[4]!.count += 1;
+  }
+
+  return {
+    submittedCount,
+    expiredCount,
+    averageScore,
+    distribution: bands,
+  };
+}

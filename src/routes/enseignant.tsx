@@ -14,6 +14,7 @@ import {
   PlusCircle,
   Trophy,
   Upload,
+  UserCircle,
   Users,
 } from "lucide-react";
 
@@ -24,7 +25,7 @@ import { useI18n } from "@/lib/i18n/i18n-context";
 export const Route = createFileRoute("/enseignant")({ component: TeacherLayout });
 
 function TeacherLayout() {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const groups: NavGroup[] = [
     {
       title: dict.nav.teacher.groupQuizzes,
@@ -59,13 +60,25 @@ function TeacherLayout() {
         { to: "/enseignant/export", label: dict.nav.teacher.export, icon: Download },
       ],
     },
+    {
+      title: locale === "en" ? "Account" : "Compte",
+      items: [
+        {
+          to: "/enseignant/profil",
+          label: locale === "en" ? "My profile" : "Mon profil",
+          icon: UserCircle,
+        },
+      ],
+    },
   ];
 
   return (
     <RequireRole allowedRoles={["teacher"]} loginRole="enseignant" requireApproved>
-      <SpaceShell module={dict.roles.teacherSpace} groups={groups}>
-        <Outlet />
-      </SpaceShell>
+      <div className="teacher-space">
+        <SpaceShell module={dict.roles.teacherSpace} groups={groups}>
+          <Outlet />
+        </SpaceShell>
+      </div>
     </RequireRole>
   );
 }

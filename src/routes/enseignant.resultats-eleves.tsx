@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Eye, Loader2, User } from "lucide-react";
+import { Eye, User, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +19,6 @@ import {
 import {
   AssessmentTypeBadge,
   DataTable,
-  PageHeader,
   SelectField,
   StatusBadge,
   scoreTone,
@@ -27,6 +26,7 @@ import {
   tdCls,
   thCls,
 } from "@/components/qa/kit";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { listTeacherResults, type TeacherResultRow } from "@/lib/api/analytics";
 import { useAuth } from "@/lib/auth/auth-context";
 import { ATTEMPT_STATUS_LABELS, formatDurationSeconds } from "@/lib/domain/assessment";
@@ -62,9 +62,12 @@ function ResultatsEleves() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={Users}
+        accent="cyan"
+        eyebrow="Copies & résultats"
         title="Résultats des élèves"
-        subtitle={`${rows.length} tentative${rows.length > 1 ? "s" : ""} affichée${rows.length > 1 ? "s" : ""}`}
+        subtitle={`${rows.length} tentative${rows.length > 1 ? "s" : ""} affichée${rows.length > 1 ? "s" : ""} · Consultez les scores, durées et rapports SmartGuard.`}
       />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="w-full max-w-sm">

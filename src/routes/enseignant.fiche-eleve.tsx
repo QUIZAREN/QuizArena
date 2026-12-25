@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Award, Eye, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { Award, Eye, Loader2, TrendingDown, TrendingUp, User } from "lucide-react";
 
 import {
   AttemptSmartGuardSummaryBadge,
@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import {
   AssessmentTypeBadge,
   DataTable,
-  PageHeader,
   Panel,
   StatusBadge,
   scoreTone,
@@ -21,6 +20,7 @@ import {
   tdCls,
   thCls,
 } from "@/components/qa/kit";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { getTeacherStudentDetail, type TeacherResultRow } from "@/lib/api/analytics";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
@@ -152,7 +152,10 @@ function FicheEleve() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={User}
+        accent="indigo"
+        eyebrow="Fiche individuelle"
         title={student.full_name}
         subtitle={`${student.grade_level ?? "Niveau non précisé"} · ${graded.length} tentative${graded.length > 1 ? "s" : ""} notée${graded.length > 1 ? "s" : ""} dans vos quiz`}
         actions={

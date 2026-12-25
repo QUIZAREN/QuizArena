@@ -6,7 +6,6 @@ import { Award, Medal, Trophy } from "lucide-react";
 import { Leaderboard } from "@/components/qa/gamification";
 import {
   DataTable,
-  PageHeader,
   Panel,
   SelectField,
   StatusBadge,
@@ -14,6 +13,7 @@ import {
   thCls,
 } from "@/components/qa/kit";
 import { AnimatedProgressBar, StatsEmptyState, StatsSkeletonGrid } from "@/components/qa/stats-ui";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { getLeaderboard } from "@/lib/api/analytics";
 import { listTeacherClasses } from "@/lib/api/classes";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -53,7 +53,10 @@ function Classement() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={Trophy}
+        accent="amber"
+        eyebrow="Palmarès"
         title="Classement et distinctions"
         subtitle={`Mis à jour automatiquement après chaque quiz remis (${POINTS_PER_LEVEL} pts / niveau).`}
       />

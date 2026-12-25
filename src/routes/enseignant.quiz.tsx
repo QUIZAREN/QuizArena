@@ -1,7 +1,20 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Copy, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  Archive,
+  CheckCircle2,
+  Copy,
+  FileEdit,
+  ListChecks,
+  Loader2,
+  Pencil,
+  Plus,
+  Rocket,
+  Search,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -20,12 +33,12 @@ import {
   AssessmentTypeBadge,
   DataTable,
   FilterPills,
-  PageHeader,
   StatusBadge,
   statusTone,
   tdCls,
   thCls,
 } from "@/components/qa/kit";
+import { TeacherHero, TeacherStatCard } from "@/components/qa/teacher-fx";
 import {
   archiveQuiz,
   deleteQuiz,
@@ -44,6 +57,7 @@ import { formatDateTimeFr, QUIZ_STATUS_LABELS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { searchText } from "@/lib/search";
 import { seo } from "@/lib/seo";
+import { cn } from "@/lib/utils";
 
 type QuizSearch = { statut?: string; q?: string };
 
@@ -62,6 +76,12 @@ export const Route = createFileRoute("/enseignant/quiz")({
 });
 
 const filters = ["Tous", "Publié", "Brouillon", "Archivé"] as const;
+
+const rowAccent: Record<TeacherQuizListItem["assessment_type"], string> = {
+  revision: "border-l-4 border-l-emerald-500",
+  devoir: "border-l-4 border-l-indigo-500",
+  test: "border-l-4 border-l-amber-500",
+};
 
 function MesQuiz() {
   const { profile } = useAuth();
@@ -90,7 +110,7 @@ function MesQuiz() {
       }
     },
     onSuccess: () => {
-      toast.success("Quiz publié");
+      toast.success("Quiz publié !");
       invalidate();
     },
     onError: (err) => toast.error(toFrenchErrorMessage(err)),
@@ -145,6 +165,10 @@ function MesQuiz() {
   };
 
   const items = quizzesQuery.data ?? [];
+  const publishedCount = items.filter((i) => i.status === "published").length;
+  const draftCount = items.filter((i) => i.status === "draft").length;
+  const archivedCount = items.filter((i) => i.status === "archived").length;
+
   const needle = q.trim().toLowerCase();
   const rows = items.filter((x) => {
     const label = QUIZ_STATUS_LABELS[x.status];
@@ -156,17 +180,56 @@ function MesQuiz() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={ListChecks}
+        accent="violet"
+        eyebrow="Gestion des évaluations"
         title="Mes quiz"
-        subtitle={`${items.length} quiz au total`}
+        subtitle={`${items.length} quiz au total · Cliquez sur une carte ci-dessous pour filtrer instantanément.`}
         actions={
-          <Button asChild>
+          <Button asChild className="bg-white text-violet-700 shadow-sm hover:bg-white/92">
             <Link to="/enseignant/nouveau-quiz">
-              <Plus /> Nouveau quiz
+              <Plus className="size-4" /> Nouveau quiz
             </Link>
           </Button>
         }
       />
+
+      <div className="qa-stagger mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <TeacherStatCard
+          label="Tous les quiz"
+          value={String(items.length)}
+          icon={ListChecks}
+          accent="indigo"
+          active={statut === "Tous"}
+          onClick={() => update("Tous", q)}
+        />
+        <TeacherStatCard
+          label="Publiés"
+          value={String(publishedCount)}
+          icon={CheckCircle2}
+          accent="emerald"
+          active={statut === "Publié"}
+          onClick={() => update("Publié", q)}
+        />
+        <TeacherStatCard
+          label="Brouillons"
+          value={String(draftCount)}
+          icon={FileEdit}
+          accent="amber"
+          active={statut === "Brouillon"}
+          onClick={() => update("Brouillon", q)}
+        />
+        <TeacherStatCard
+          label="Archivés"
+          value={String(archivedCount)}
+          icon={Archive}
+          accent="rose"
+          active={statut === "Archivé"}
+          onClick={() => update("Archivé", q)}
+        />
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <FilterPills
           label="Filtrer par statut"
@@ -174,12 +237,12 @@ function MesQuiz() {
           value={statut}
           onChange={(v) => update(v, q)}
         />
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Rechercher un quiz"
-            placeholder="Rechercher un quiz"
-            className="pl-9"
+            placeholder="Rechercher un quiz, une matière…"
+            className="rounded-full bg-card pl-9"
             value={q}
             onChange={(e) => update(statut, e.target.value)}
           />
@@ -198,7 +261,7 @@ function MesQuiz() {
       ) : (
         <DataTable minWidth={820}>
           <thead>
-            <tr>
+            <tr className="bg-muted/40">
               <th className={thCls}>Quiz</th>
               <th className={thCls}>Type</th>
               <th className={thCls}>Statut</th>
@@ -220,9 +283,15 @@ function MesQuiz() {
                     : "Ouvert librement";
 
               return (
-                <tr key={x.id}>
+                <tr
+                  key={x.id}
+                  className={cn(
+                    "transition-colors hover:bg-primary-soft/28",
+                    rowAccent[x.assessment_type],
+                  )}
+                >
                   <td className={tdCls}>
-                    <span className="block font-medium">{x.title}</span>
+                    <span className="block font-semibold">{x.title}</span>
                     <span className="block text-sm text-muted-foreground">
                       {x.subject} · {x.grade_level}
                     </span>
@@ -234,26 +303,27 @@ function MesQuiz() {
                     <StatusBadge tone={statusTone(statusLabel)}>{statusLabel}</StatusBadge>
                   </td>
                   <td className={`${tdCls} text-sm text-muted-foreground`}>{schedule}</td>
-                  <td className={`${tdCls} tabular-nums`}>{x.question_count}</td>
+                  <td className={`${tdCls} font-semibold tabular-nums`}>{x.question_count}</td>
                   <td className={`${tdCls} text-right`}>
                     <div className="inline-flex flex-wrap justify-end gap-1.5">
                       <Button asChild variant="outline" size="sm">
                         <Link to="/enseignant/editeur" search={{ quizId: x.id }}>
-                          <Pencil /> Questions
+                          <Pencil className="size-3.5" /> Questions
                         </Link>
                       </Button>
                       <Button asChild variant="outline" size="sm">
                         <Link to="/enseignant/nouveau-quiz" search={{ quizId: x.id }}>
-                          Paramètres
+                          <Settings className="size-3.5" /> Paramètres
                         </Link>
                       </Button>
                       {x.status === "draft" ? (
                         <Button
                           size="sm"
+                          className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700"
                           disabled={publishMutation.isPending}
                           onClick={() => publishMutation.mutate(x.id)}
                         >
-                          Publier
+                          <Rocket className="size-3.5" /> Publier
                         </Button>
                       ) : null}
                       {x.status === "published" ? (

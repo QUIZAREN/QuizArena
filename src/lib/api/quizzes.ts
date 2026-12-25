@@ -190,6 +190,22 @@ export interface SaveQuizInput {
   classIds: string[];
 }
 
+export async function updateQuizQuestionPoints(
+  quizQuestionId: string,
+  points: number,
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from("quiz_questions")
+    .update({ points: Math.max(1, Math.floor(points)) })
+    .eq("id", quizQuestionId)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) {
+    throw new Error("Points non modifiés : vérifiez la règle UPDATE (RLS) de quiz_questions.");
+  }
+}
+
 export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
   const supabase = getSupabaseClient();
 
@@ -208,7 +224,8 @@ export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
     passing_score_percent: Math.max(0, Math.min(100, Math.floor(input.passingScorePercent))),
     max_attempts: isTest ? 1 : Math.max(1, Math.floor(input.maxAttempts)),
     show_correction: input.showCorrection,
-    shuffle_questions: isTest ? false : input.shuffleQuestions,
+    // Mélange aussi pour le test, comme demandé à l’étape Notation
+    shuffle_questions: input.shuffleQuestions,
     available_from: isDevoir ? input.availableFrom : null,
     deadline_at: isDevoir ? input.deadlineAt : null,
     duration_seconds: isDevoir ? input.durationSeconds : null,
@@ -253,28 +270,12 @@ export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
     quiz = data;
   }
 
-  // Sync assignments (strictly clear for Révision)
-  const { error: delErr } = await supabase.from("quiz_assignments").delete().eq("quiz_id", quiz.id);
-  if (delErr) throw delErr;
-
-  if (!isRevision) {
-    const rows = [
-      ...Array.from(new Set(input.studentIds)).map((student_id) => ({
-        quiz_id: quiz.id,
-        student_id,
-        class_id: null,
-      })),
-      ...Array.from(new Set(input.classIds)).map((class_id) => ({
-        quiz_id: quiz.id,
-        student_id: null,
-        class_id,
-      })),
-    ];
-    if (rows.length > 0) {
-      const { error: insErr } = await supabase.from("quiz_assignments").insert(rows);
-      if (insErr) throw insErr;
-    }
-  }
+  const { error: assignErr } = await supabase.rpc("check_and_save_quiz_assignments", {
+    p_quiz_id: quiz.id,
+    p_class_ids: isRevision ? [] : Array.from(new Set(input.classIds)),
+    p_student_ids: isRevision ? [] : Array.from(new Set(input.studentIds)),
+  });
+  if (assignErr) throw assignErr;
 
   return quiz;
 }
@@ -318,18 +319,6 @@ export async function attachQuestionToQuiz(input: {
     position: input.position,
     points: Math.max(1, Math.floor(input.points)),
   });
-  if (error) throw error;
-}
-
-export async function updateQuizQuestionPoints(
-  quizQuestionId: string,
-  points: number,
-): Promise<void> {
-  const supabase = getSupabaseClient();
-  const { error } = await supabase
-    .from("quiz_questions")
-    .update({ points: Math.max(1, Math.floor(points)) })
-    .eq("id", quizQuestionId);
   if (error) throw error;
 }
 

@@ -35,6 +35,7 @@ import { Route as EnseignantFicheEleveRouteImport } from './routes/enseignant.fi
 import { Route as EnseignantImporterRouteImport } from './routes/enseignant.importer'
 import { Route as EnseignantNouveauQuizRouteImport } from './routes/enseignant.nouveau-quiz'
 import { Route as EnseignantPdfRouteImport } from './routes/enseignant.pdf'
+import { Route as EnseignantProfilRouteImport } from './routes/enseignant.profil'
 import { Route as EnseignantQuestionsPretesRouteImport } from './routes/enseignant.questions-pretes'
 import { Route as EnseignantQuizRouteImport } from './routes/enseignant.quiz'
 import { Route as EnseignantResultatsRouteImport } from './routes/enseignant.resultats'
@@ -173,6 +174,11 @@ const EnseignantPdfRoute = EnseignantPdfRouteImport.update({
   path: '/pdf',
   getParentRoute: () => EnseignantRoute,
 } as any)
+const EnseignantProfilRoute = EnseignantProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => EnseignantRoute,
+} as any)
 const EnseignantQuestionsPretesRoute =
   EnseignantQuestionsPretesRouteImport.update({
     id: '/questions-pretes',
@@ -236,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/enseignant/importer': typeof EnseignantImporterRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/profil': typeof EnseignantProfilRoute
   '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
   '/enseignant/quiz': typeof EnseignantQuizRoute
   '/enseignant/resultats': typeof EnseignantResultatsRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/enseignant/importer': typeof EnseignantImporterRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/profil': typeof EnseignantProfilRoute
   '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
   '/enseignant/quiz': typeof EnseignantQuizRoute
   '/enseignant/resultats': typeof EnseignantResultatsRoute
@@ -305,6 +313,7 @@ export interface FileRoutesById {
   '/enseignant/importer': typeof EnseignantImporterRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/profil': typeof EnseignantProfilRoute
   '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
   '/enseignant/quiz': typeof EnseignantQuizRoute
   '/enseignant/resultats': typeof EnseignantResultatsRoute
@@ -342,6 +351,7 @@ export interface FileRouteTypes {
     | '/enseignant/importer'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
+    | '/enseignant/profil'
     | '/enseignant/questions-pretes'
     | '/enseignant/quiz'
     | '/enseignant/resultats'
@@ -375,6 +385,7 @@ export interface FileRouteTypes {
     | '/enseignant/importer'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
+    | '/enseignant/profil'
     | '/enseignant/questions-pretes'
     | '/enseignant/quiz'
     | '/enseignant/resultats'
@@ -410,6 +421,7 @@ export interface FileRouteTypes {
     | '/enseignant/importer'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
+    | '/enseignant/profil'
     | '/enseignant/questions-pretes'
     | '/enseignant/quiz'
     | '/enseignant/resultats'
@@ -616,6 +628,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnseignantPdfRouteImport
       parentRoute: typeof EnseignantRoute
     }
+    '/enseignant/profil': {
+      id: '/enseignant/profil'
+      path: '/profil'
+      fullPath: '/enseignant/profil'
+      preLoaderRoute: typeof EnseignantProfilRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
     '/enseignant/questions-pretes': {
       id: '/enseignant/questions-pretes'
       path: '/questions-pretes'
@@ -711,6 +730,7 @@ interface EnseignantRouteChildren {
   EnseignantImporterRoute: typeof EnseignantImporterRoute
   EnseignantNouveauQuizRoute: typeof EnseignantNouveauQuizRoute
   EnseignantPdfRoute: typeof EnseignantPdfRoute
+  EnseignantProfilRoute: typeof EnseignantProfilRoute
   EnseignantQuestionsPretesRoute: typeof EnseignantQuestionsPretesRoute
   EnseignantQuizRoute: typeof EnseignantQuizRoute
   EnseignantResultatsRoute: typeof EnseignantResultatsRoute
@@ -731,6 +751,7 @@ const EnseignantRouteChildren: EnseignantRouteChildren = {
   EnseignantImporterRoute: EnseignantImporterRoute,
   EnseignantNouveauQuizRoute: EnseignantNouveauQuizRoute,
   EnseignantPdfRoute: EnseignantPdfRoute,
+  EnseignantProfilRoute: EnseignantProfilRoute,
   EnseignantQuestionsPretesRoute: EnseignantQuestionsPretesRoute,
   EnseignantQuizRoute: EnseignantQuizRoute,
   EnseignantResultatsRoute: EnseignantResultatsRoute,

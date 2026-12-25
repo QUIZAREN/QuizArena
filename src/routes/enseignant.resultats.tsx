@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, Award, CheckCircle2, Eye, TrendingUp } from "lucide-react";
+import { AlertTriangle, Award, BarChart3, CheckCircle2, Eye, TrendingUp } from "lucide-react";
 
 import {
   AttemptSmartGuardSummaryBadge,
@@ -26,13 +26,13 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   AssessmentTypeBadge,
-  PageHeader,
   Panel,
   SelectField,
   StatusBadge,
   scoreTone,
   statusTone,
 } from "@/components/qa/kit";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { listTeacherResults, type TeacherResultRow } from "@/lib/api/analytics";
 import { listTeacherClasses } from "@/lib/api/classes";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -95,7 +95,9 @@ function AccueilResultats() {
     submitted.length > 0
       ? Math.round(submitted.reduce((s, r) => s + (r.score_percent ?? 0), 0) / submitted.length)
       : 0;
-  const passCount = submitted.filter((r) => (r.score_percent ?? 0) >= 50).length;
+  const passCount = submitted.filter(
+    (r) => (r.score_percent ?? 0) >= r.passing_score_percent,
+  ).length;
   const passRate = submitted.length > 0 ? Math.round((passCount / submitted.length) * 100) : 0;
   const underFifty = new Set(
     submitted.filter((r) => (r.score_percent ?? 0) < 50).map((r) => r.student_id),
@@ -107,15 +109,22 @@ function AccueilResultats() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={BarChart3}
+        accent="indigo"
+        eyebrow="Bilan des évaluations"
         title="Tableau de bord des résultats"
         subtitle="Vue synthétique et interactive calculée en direct depuis vos évaluations Supabase."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
+            <Button
+              asChild
+              size="sm"
+              className="border border-white/25 bg-white/18 text-white hover:bg-white/28"
+            >
               <Link to="/enseignant/analyses">Analyses et progression</Link>
             </Button>
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="bg-white text-indigo-700 hover:bg-white/90">
               <Link to="/enseignant/resultats-eleves">Résultats des élèves</Link>
             </Button>
           </div>
@@ -202,7 +211,7 @@ function AccueilResultats() {
               value="—"
               icon={Award}
               tone="success"
-              hint={`${passCount} copie${passCount > 1 ? "s" : ""} ≥ 50 %`}
+              hint={`${passCount} copie${passCount > 1 ? "s" : ""} réussie${passCount > 1 ? "s" : ""} selon le seuil`}
               delayMs={60}
             />
             <StatsKpiCard

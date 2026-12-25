@@ -11,6 +11,7 @@ import {
   StatsKpiCard,
   buildClassComparisonSeries,
   buildQuizComparisonSeries,
+  buildQuizPeriodSummary,
   buildScoreEvolutionSeries,
   computeMaxGradeOutOfTwenty,
   filterResultsByPeriod,
@@ -299,5 +300,47 @@ describe("Statistics Dashboard aggregations & animated UI", () => {
       maxGrade20: 14,
     });
     expect(computeMaxGradeOutOfTwenty(rows, "q-empty")).toBeNull();
+  });
+
+  it("computes period-filtered quiz summary and distribution bands", () => {
+    const now = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const rows = [
+      makeResult({
+        attempt_id: "r1",
+        quiz_id: "q1",
+        status: "submitted",
+        score_percent: 85,
+        submitted_at: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      }),
+      makeResult({
+        attempt_id: "r2",
+        quiz_id: "q1",
+        status: "submitted",
+        score_percent: 45,
+        submitted_at: new Date(now - 20 * 24 * 60 * 60 * 1000).toISOString(),
+      }),
+      makeResult({
+        attempt_id: "r3",
+        quiz_id: "q1",
+        status: "expired",
+        submitted_at: null,
+        expired_at: new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      }),
+    ];
+
+    const last7d = filterResultsByPeriod(rows, "7d", now);
+    const summary7d = buildQuizPeriodSummary(last7d, "q1");
+    expect(summary7d.submittedCount).toBe(1);
+    expect(summary7d.expiredCount).toBe(1);
+    expect(summary7d.averageScore).toBe(85);
+    expect(summary7d.distribution.find((b) => b.label === "16–20")?.count).toBe(1);
+    expect(summary7d.distribution.find((b) => b.label === "0–9")?.count).toBe(0);
+
+    const last30d = filterResultsByPeriod(rows, "30d", now);
+    const summary30d = buildQuizPeriodSummary(last30d, "q1");
+    expect(summary30d.submittedCount).toBe(2);
+    expect(summary30d.averageScore).toBe(65);
+    expect(summary30d.distribution.find((b) => b.label === "0–9")?.count).toBe(1);
+    expect(summary30d.distribution.find((b) => b.label === "16–20")?.count).toBe(1);
   });
 });
