@@ -1,7 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import {
   Activity,
-  Award,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -9,14 +8,13 @@ import {
   Download,
   FilePenLine,
   FileText,
-  GraduationCap,
   Home,
   Library,
   PieChart,
   PlusCircle,
   Trophy,
   Upload,
-  User,
+  UserCircle,
   Users,
 } from "lucide-react";
 
@@ -27,13 +25,12 @@ import { useI18n } from "@/lib/i18n/i18n-context";
 export const Route = createFileRoute("/enseignant")({ component: TeacherLayout });
 
 function TeacherLayout() {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const groups: NavGroup[] = [
     {
       title: dict.nav.teacher.groupQuizzes,
       items: [
         { to: "/enseignant", label: dict.nav.teacher.home, icon: Home },
-        { to: "/enseignant/classes", label: dict.nav.teacher.classes, icon: GraduationCap },
         {
           to: "/enseignant/emploi-du-temps",
           label: dict.nav.teacher.timetable,
@@ -59,19 +56,29 @@ function TeacherLayout() {
         { to: "/enseignant/resultats", label: dict.nav.teacher.resultsHome, icon: BarChart3 },
         { to: "/enseignant/resultats-eleves", label: dict.nav.teacher.studentResults, icon: Users },
         { to: "/enseignant/analyses", label: dict.nav.teacher.analytics, icon: PieChart },
-        { to: "/enseignant/fiche-eleve", label: dict.nav.teacher.studentProfile, icon: User },
         { to: "/enseignant/classement", label: dict.nav.teacher.leaderboard, icon: Trophy },
-        { to: "/enseignant/succes", label: dict.nav.teacher.levels, icon: Award },
         { to: "/enseignant/export", label: dict.nav.teacher.export, icon: Download },
+      ],
+    },
+    {
+      title: locale === "en" ? "Account" : "Compte",
+      items: [
+        {
+          to: "/enseignant/profil",
+          label: locale === "en" ? "My profile" : "Mon profil",
+          icon: UserCircle,
+        },
       ],
     },
   ];
 
   return (
     <RequireRole allowedRoles={["teacher"]} loginRole="enseignant" requireApproved>
-      <SpaceShell module={dict.roles.teacherSpace} groups={groups}>
-        <Outlet />
-      </SpaceShell>
+      <div className="teacher-space">
+        <SpaceShell module={dict.roles.teacherSpace} groups={groups}>
+          <Outlet />
+        </SpaceShell>
+      </div>
     </RequireRole>
   );
 }

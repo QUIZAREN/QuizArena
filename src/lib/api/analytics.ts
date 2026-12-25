@@ -5,7 +5,9 @@ export interface TeacherResultRow {
   attempt_id: string;
   quiz_id: string;
   quiz_title: string;
+  subject: string;
   assessment_type: AssessmentType;
+  passing_score_percent: number;
   student_id: string;
   student_name: string;
   student_grade: string | null;
@@ -120,7 +122,7 @@ export async function listTeacherResults(teacherId: string): Promise<TeacherResu
   const supabase = getSupabaseClient();
   const { data: quizzes, error: qErr } = await supabase
     .from("quizzes")
-    .select("id, title, assessment_type")
+    .select("id, title, subject, assessment_type, passing_score_percent")
     .eq("teacher_id", teacherId);
   if (qErr) throw qErr;
 
@@ -165,7 +167,9 @@ export async function listTeacherResults(teacherId: string): Promise<TeacherResu
       attempt_id: a.id,
       quiz_id: a.quiz_id,
       quiz_title: q?.title ?? "Quiz",
+      subject: q?.subject ?? "—",
       assessment_type: q?.assessment_type ?? "revision",
+      passing_score_percent: q?.passing_score_percent ?? 50,
       student_id: a.student_id,
       student_name: s?.full_name ?? "Élève",
       student_grade: s?.grade_level ?? null,

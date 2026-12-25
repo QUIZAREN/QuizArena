@@ -152,6 +152,27 @@ describe("RequireRole authorization guard", () => {
 
     expect(screen.getByText("Teacher Workspace")).toBeInTheDocument();
   });
+
+  it("blocks approved teachers from accessing admin routes", () => {
+    vi.spyOn(authContext, "useAuth").mockReturnValue({
+      configured: true,
+      loading: false,
+      session: {} as never,
+      user: {} as never,
+      profile: makeProfile({ role: "teacher", account_status: "approved" }),
+      refreshProfile: async () => null,
+      signOut: async () => {},
+    });
+
+    render(
+      <RequireRole allowedRoles={["admin"]} loginRole="admin">
+        <div>Admin Classes Area</div>
+      </RequireRole>,
+    );
+
+    expect(screen.getByText("Accès refusé")).toBeInTheDocument();
+    expect(screen.queryByText("Admin Classes Area")).not.toBeInTheDocument();
+  });
 });
 
 describe("Complete route tree coverage", () => {
@@ -164,6 +185,7 @@ describe("Complete route tree coverage", () => {
     "/inscription/eleve",
     "/en-attente",
     "/admin/enseignants",
+    "/admin/classes",
     "/eleve",
     "/eleve/quiz",
     "/eleve/consignes",
@@ -172,7 +194,6 @@ describe("Complete route tree coverage", () => {
     "/eleve/pdf",
     "/passer-le-quiz",
     "/enseignant",
-    "/enseignant/classes",
     "/enseignant/quiz",
     "/enseignant/nouveau-quiz",
     "/enseignant/editeur",

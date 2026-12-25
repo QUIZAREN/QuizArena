@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AuthLayout, TextField } from "@/components/qa/kit";
 import { getCurrentProfile, requestPasswordReset, signInWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -25,9 +27,10 @@ function Connexion() {
   const { role } = Route.useParams();
   const navigate = useNavigate();
   const { configured, refreshProfile } = useAuth();
-  const { dict, formatError } = useI18n();
+  const { locale, dict, formatError } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -114,15 +117,37 @@ function Connexion() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <TextField
-          id="password"
-          label={dict.auth.passwordLabel}
-          type="password"
-          required
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div className="space-y-1.5">
+          <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              className="pr-10"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              aria-label={
+                showPassword
+                  ? locale === "en"
+                    ? "Hide password"
+                    : "Masquer le mot de passe"
+                  : locale === "en"
+                    ? "Show password"
+                    : "Afficher le mot de passe"
+              }
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
+        </div>
         <div className="text-right">
           <button
             type="button"

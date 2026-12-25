@@ -35,13 +35,20 @@ export type ProfileRow = {
 
 export type ClassRow = {
   id: string;
-  teacher_id: string;
+  teacher_id: string | null;
   name: string;
   grade_level: string | null;
   subject: string | null;
   description: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type ClassTeacherRow = {
+  id: string;
+  class_id: string;
+  teacher_id: string;
+  assigned_at: string;
 };
 
 export type ClassMemberRow = {
@@ -167,6 +174,20 @@ export type SmartGuardEventRow = {
   occurred_at: string;
 };
 
+export type TimetableSlotDbRow = {
+  id: string;
+  class_id: string;
+  teacher_id: string | null;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  subject: string;
+  teacher_name: string;
+  slot_type: "test" | "devoir";
+  created_at: string;
+  updated_at: string;
+};
+
 type TableDef<Row, Insert = Partial<Row>, Update = Partial<Row>> = {
   Row: Row;
   Insert: Insert;
@@ -183,13 +204,42 @@ export type Database = {
       profiles: TableDef<ProfileRow>;
       classes: TableDef<
         ClassRow,
-        Omit<ClassRow, "id" | "created_at" | "updated_at"> &
-          Partial<Pick<ClassRow, "id" | "created_at" | "updated_at">>
+        Pick<ClassRow, "name"> &
+          Partial<
+            Pick<
+              ClassRow,
+              | "id"
+              | "teacher_id"
+              | "grade_level"
+              | "subject"
+              | "description"
+              | "created_at"
+              | "updated_at"
+            >
+          >
+      >;
+      class_teachers: TableDef<
+        ClassTeacherRow,
+        Pick<ClassTeacherRow, "class_id" | "teacher_id"> &
+          Partial<Pick<ClassTeacherRow, "id" | "assigned_at">>
       >;
       class_members: TableDef<
         ClassMemberRow,
         Pick<ClassMemberRow, "class_id" | "student_id"> &
           Partial<Pick<ClassMemberRow, "id" | "joined_at">>
+      >;
+      timetable_slots: TableDef<
+        TimetableSlotDbRow,
+        Pick<
+          TimetableSlotDbRow,
+          "class_id" | "day_of_week" | "start_time" | "end_time" | "subject"
+        > &
+          Partial<
+            Pick<
+              TimetableSlotDbRow,
+              "id" | "teacher_id" | "teacher_name" | "slot_type" | "created_at" | "updated_at"
+            >
+          >
       >;
       questions: TableDef<
         QuestionRow,
@@ -285,6 +335,10 @@ export type Database = {
       get_quiz_analytics: { Args: { p_quiz_id: string }; Returns: unknown };
       get_quiz_monitoring: { Args: { p_quiz_id: string }; Returns: unknown };
       import_questions_batch: { Args: { p_questions: unknown }; Returns: number };
+      check_and_save_quiz_assignments: {
+        Args: { p_quiz_id: string; p_class_ids: string[]; p_student_ids: string[] };
+        Returns: undefined;
+      };
     };
     Enums: {
       user_role: UserRole;

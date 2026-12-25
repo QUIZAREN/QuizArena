@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Download, Loader2 } from "lucide-react";
+import { Download, FileSpreadsheet, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PageHeader, Panel, SelectField } from "@/components/qa/kit";
+import { Panel, SelectField } from "@/components/qa/kit";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { listTeacherResults } from "@/lib/api/analytics";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
@@ -19,7 +20,8 @@ import { deliverFile, toCsv } from "@/lib/download";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/enseignant/export")({
-  head: () => seo("Export CSV", "Téléchargez les résultats réels d’un quiz au format CSV."),
+  head: () =>
+    seo("Export des résultats", "Téléchargez les résultats réels d’un quiz au format CSV."),
   component: ExportCsv,
 });
 
@@ -109,8 +111,11 @@ function ExportCsv() {
 
   return (
     <>
-      <PageHeader
-        title="Export CSV"
+      <TeacherHero
+        icon={FileSpreadsheet}
+        accent="emerald"
+        eyebrow="Exports & tableurs"
+        title="Export des résultats"
         subtitle="Exportez les résultats réels pour votre tableur ou votre logiciel de notes."
       />
       {resultsQuery.isLoading ? (
@@ -153,7 +158,11 @@ function ExportCsv() {
               {rows.length} ligne{rows.length > 1 ? "s" : ""} · {active.length} colonne
               {active.length > 1 ? "s" : ""}
             </p>
-            <Button disabled={active.length === 0 || rows.length === 0} onClick={download}>
+            <Button
+              disabled={active.length === 0 || rows.length === 0}
+              className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700"
+              onClick={download}
+            >
               <Download /> Télécharger le CSV
             </Button>
           </div>

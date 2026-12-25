@@ -96,4 +96,20 @@ describe("SQL schema & RLS security invariants", () => {
       }
     }
   });
+
+  it("restricts classes, class_members, and class_teachers management to admin in migration 000009", () => {
+    const migration9 = fs.readFileSync(
+      path.join(root, "supabase/migrations/20261221000009_admin_classes_multi_teachers.sql"),
+      "utf8",
+    );
+    expect(migration9).toContain("alter table public.class_teachers enable row level security;");
+    expect(migration9).toContain("revoke all on public.class_teachers from anon;");
+    expect(migration9).toContain('drop policy if exists "classes_teacher_all" on public.classes;');
+    expect(migration9).toContain(
+      'drop policy if exists "class_members_teacher_all" on public.class_members;',
+    );
+    expect(migration9).toContain('create policy "classes_admin_all"');
+    expect(migration9).toContain('create policy "class_members_admin_all"');
+    expect(migration9).toContain('create policy "class_teachers_admin_all"');
+  });
 });

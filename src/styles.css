@@ -232,3 +232,295 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+@keyframes qa-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.qa-fade-up {
+  animation: qa-fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qa-card-hover {
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
+}
+
+.qa-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px oklch(0.255 0.055 257 / 14%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qa-fade-up {
+    animation: none;
+  }
+  .qa-card-hover,
+  .qa-card-hover:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+ * Teacher interface only (.teacher-space) — vibrant colors & smooth motion
+ * Student, admin, auth, and landing views are completely unaffected.
+ * ========================================================================== */
+
+@keyframes qa-teacher-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qa-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes qa-slide-in-right {
+  0% {
+    opacity: 0;
+    transform: translateX(34px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes qa-slide-in-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-34px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes qa-gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes qa-float {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+@keyframes qa-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes qa-bar-grow {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes qa-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.769 0.165 70.1 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px oklch(0.769 0.165 70.1 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.769 0.165 70.1 / 0);
+  }
+}
+
+.teacher-space {
+  position: relative;
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 420px at 8% -4%, oklch(0.91 0.055 277 / 0.55), transparent 65%),
+    radial-gradient(760px 380px at 96% 8%, oklch(0.93 0.055 168 / 0.45), transparent 62%),
+    radial-gradient(640px 340px at 65% 96%, oklch(0.94 0.05 45 / 0.35), transparent 62%),
+    var(--background);
+}
+
+.dark .teacher-space {
+  background:
+    radial-gradient(900px 420px at 8% -4%, oklch(0.32 0.11 277 / 0.36), transparent 65%),
+    radial-gradient(760px 380px at 96% 8%, oklch(0.30 0.09 168 / 0.28), transparent 62%),
+    radial-gradient(640px 340px at 65% 96%, oklch(0.31 0.09 42 / 0.22), transparent 62%),
+    var(--background);
+}
+
+.teacher-space > div > aside {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--card) 94%, oklch(0.92 0.05 277)),
+    var(--card) 55%,
+    color-mix(in oklch, var(--card) 95%, oklch(0.94 0.04 168))
+  );
+  box-shadow: 4px 0 24px -18px oklch(0.35 0.12 277 / 0.22);
+}
+
+.teacher-space > div > aside nav {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 65%, transparent) transparent;
+}
+
+.teacher-space > div > aside nav::-webkit-scrollbar {
+  width: 10px;
+}
+
+.teacher-space > div > aside nav::-webkit-scrollbar-track {
+  background: color-mix(in oklch, var(--muted) 45%, transparent);
+  border-radius: 9999px;
+}
+
+.teacher-space > div > aside nav::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--muted-foreground) 65%, transparent);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
+}
+
+.teacher-space > div > aside nav::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklch, var(--muted-foreground) 85%, transparent);
+}
+
+.teacher-space > div > aside nav a {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.teacher-space > div > aside nav a:hover:not([aria-current="page"]) {
+  transform: translateX(3px);
+}
+
+.teacher-space > div > aside nav a[aria-current="page"] {
+  background: linear-gradient(120deg, oklch(0.56 0.21 277), oklch(0.55 0.22 308));
+  color: #ffffff;
+  box-shadow: 0 6px 16px -6px oklch(0.52 0.21 277 / 0.55);
+}
+
+.teacher-space > div > header nav a[aria-current="page"] {
+  background: linear-gradient(120deg, oklch(0.56 0.21 277), oklch(0.55 0.22 308));
+  color: #ffffff;
+}
+
+.teacher-space main > div > * {
+  animation: qa-teacher-fade-up 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.teacher-space .qa-fade-up {
+  animation: qa-teacher-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.teacher-space .qa-pop-in {
+  animation: qa-pop-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.teacher-space .qa-slide-right {
+  animation: qa-slide-in-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.teacher-space .qa-slide-left {
+  animation: qa-slide-in-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.teacher-space .qa-animated-gradient {
+  background-size: 200% 200%;
+  animation: qa-gradient-shift 9s ease infinite;
+}
+
+.teacher-space .qa-float {
+  animation: qa-float 4.8s ease-in-out infinite;
+}
+
+.teacher-space .qa-pulse-ring {
+  animation: qa-pulse-ring 2.2s infinite;
+}
+
+.teacher-space .qa-progress-autoplay {
+  transform-origin: left center;
+  animation: qa-progress-fill linear forwards;
+}
+
+.teacher-space .qa-bar-grow {
+  transform-origin: bottom center;
+  animation: qa-bar-grow 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.teacher-space .qa-lift {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+.teacher-space .qa-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px -18px oklch(0.35 0.14 277 / 0.35);
+}
+
+.teacher-space .qa-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.teacher-space .qa-stagger > *:nth-child(2) { animation-delay: 65ms; }
+.teacher-space .qa-stagger > *:nth-child(3) { animation-delay: 110ms; }
+.teacher-space .qa-stagger > *:nth-child(4) { animation-delay: 155ms; }
+.teacher-space .qa-stagger > *:nth-child(5) { animation-delay: 200ms; }
+.teacher-space .qa-stagger > *:nth-child(6) { animation-delay: 245ms; }
+.teacher-space .qa-stagger > *:nth-child(7) { animation-delay: 290ms; }
+.teacher-space .qa-stagger > *:nth-child(8) { animation-delay: 335ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .teacher-space *,
+  .teacher-space main > div > * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

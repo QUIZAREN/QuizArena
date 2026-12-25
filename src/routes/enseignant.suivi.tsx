@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Activity, Loader2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
   AssessmentTypeBadge,
   DataTable,
-  PageHeader,
   Panel,
   SelectField,
   StatusBadge,
@@ -15,6 +14,7 @@ import {
   tdCls,
   thCls,
 } from "@/components/qa/kit";
+import { TeacherHero } from "@/components/qa/teacher-fx";
 import { getQuizMonitoring } from "@/lib/api/analytics";
 import { listTeacherQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -62,13 +62,16 @@ function SuiviPage() {
 
   return (
     <>
-      <PageHeader
+      <TeacherHero
+        icon={Activity}
+        accent="cyan"
+        eyebrow="Monitoring temps réel"
         title="Suivi des épreuves"
-        subtitle="Avancement temps réel et compteurs SmartGuard (métadonnées neutres uniquement)."
+        subtitle="Suivez l’avancement de vos élèves en direct et les compteurs SmartGuard."
         actions={
           <Button
-            variant="outline"
             size="sm"
+            className="border border-white/25 bg-white/18 text-white hover:bg-white/28"
             disabled={!selectedQuiz || monitoringQuery.isFetching}
             onClick={() => void monitoringQuery.refetch()}
           >

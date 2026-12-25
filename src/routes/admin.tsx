@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { ShieldCheck } from "lucide-react";
+import { GraduationCap, ShieldCheck } from "lucide-react";
 
 import { SpaceShell, type NavGroup } from "@/components/qa/shell";
 import { RequireRole } from "@/lib/auth/route-guard";
@@ -12,7 +12,10 @@ function AdminLayout() {
   const groups: NavGroup[] = [
     {
       title: dict.nav.admin.group,
-      items: [{ to: "/admin/enseignants", label: dict.nav.admin.teachers, icon: ShieldCheck }],
+      items: [
+        { to: "/admin/enseignants", label: dict.nav.admin.teachers, icon: ShieldCheck },
+        { to: "/admin/classes", label: dict.nav.admin.classes, icon: GraduationCap },
+      ],
     },
   ];
 

@@ -28,12 +28,13 @@ vi.mock("@/lib/supabase/client", () => ({
           eq: (col: string, val: unknown) => {
             call.eq.push([col, val]);
             return Object.assign(Promise.resolve({ error: null }), {
-              select: () => ({
-                single: async () => ({
-                  data: { id: val, ...payload },
-                  error: null,
+              select: () =>
+                Object.assign(Promise.resolve({ data: [{ id: val, ...payload }], error: null }), {
+                  single: async () => ({
+                    data: { id: val, ...payload },
+                    error: null,
+                  }),
                 }),
-              }),
             });
           },
         };
@@ -44,6 +45,7 @@ vi.mock("@/lib/supabase/client", () => ({
       }),
       insert: async () => ({ error: null }),
     }),
+    rpc: async () => ({ data: null, error: null }),
   }),
 }));
 

@@ -15,6 +15,7 @@ import { Route as EleveRouteImport } from './routes/eleve'
 import { Route as EnAttenteRouteImport } from './routes/en-attente'
 import { Route as EnseignantRouteImport } from './routes/enseignant'
 import { Route as PasserLeQuizRouteImport } from './routes/passer-le-quiz'
+import { Route as AdminClassesRouteImport } from './routes/admin.classes'
 import { Route as AdminEnseignantsRouteImport } from './routes/admin.enseignants'
 import { Route as ConnexionRoleRouteImport } from './routes/connexion.$role'
 import { Route as EleveIndexRouteImport } from './routes/eleve.index'
@@ -27,7 +28,6 @@ import { Route as EnseignantIndexRouteImport } from './routes/enseignant.index'
 import { Route as EnseignantAnalysesRouteImport } from './routes/enseignant.analyses'
 import { Route as EnseignantBanqueRouteImport } from './routes/enseignant.banque'
 import { Route as EnseignantClassementRouteImport } from './routes/enseignant.classement'
-import { Route as EnseignantClassesRouteImport } from './routes/enseignant.classes'
 import { Route as EnseignantEditeurRouteImport } from './routes/enseignant.editeur'
 import { Route as EnseignantEmploiDuTempsRouteImport } from './routes/enseignant.emploi-du-temps'
 import { Route as EnseignantExportRouteImport } from './routes/enseignant.export'
@@ -35,6 +35,7 @@ import { Route as EnseignantFicheEleveRouteImport } from './routes/enseignant.fi
 import { Route as EnseignantImporterRouteImport } from './routes/enseignant.importer'
 import { Route as EnseignantNouveauQuizRouteImport } from './routes/enseignant.nouveau-quiz'
 import { Route as EnseignantPdfRouteImport } from './routes/enseignant.pdf'
+import { Route as EnseignantProfilRouteImport } from './routes/enseignant.profil'
 import { Route as EnseignantQuestionsPretesRouteImport } from './routes/enseignant.questions-pretes'
 import { Route as EnseignantQuizRouteImport } from './routes/enseignant.quiz'
 import { Route as EnseignantResultatsRouteImport } from './routes/enseignant.resultats'
@@ -72,6 +73,11 @@ const PasserLeQuizRoute = PasserLeQuizRouteImport.update({
   id: '/passer-le-quiz',
   path: '/passer-le-quiz',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminClassesRoute = AdminClassesRouteImport.update({
+  id: '/classes',
+  path: '/classes',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminEnseignantsRoute = AdminEnseignantsRouteImport.update({
   id: '/enseignants',
@@ -133,11 +139,6 @@ const EnseignantClassementRoute = EnseignantClassementRouteImport.update({
   path: '/classement',
   getParentRoute: () => EnseignantRoute,
 } as any)
-const EnseignantClassesRoute = EnseignantClassesRouteImport.update({
-  id: '/classes',
-  path: '/classes',
-  getParentRoute: () => EnseignantRoute,
-} as any)
 const EnseignantEditeurRoute = EnseignantEditeurRouteImport.update({
   id: '/editeur',
   path: '/editeur',
@@ -171,6 +172,11 @@ const EnseignantNouveauQuizRoute = EnseignantNouveauQuizRouteImport.update({
 const EnseignantPdfRoute = EnseignantPdfRouteImport.update({
   id: '/pdf',
   path: '/pdf',
+  getParentRoute: () => EnseignantRoute,
+} as any)
+const EnseignantProfilRoute = EnseignantProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
   getParentRoute: () => EnseignantRoute,
 } as any)
 const EnseignantQuestionsPretesRoute =
@@ -218,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/en-attente': typeof EnAttenteRoute
   '/enseignant': typeof EnseignantRouteWithChildren
   '/passer-le-quiz': typeof PasserLeQuizRoute
+  '/admin/classes': typeof AdminClassesRoute
   '/admin/enseignants': typeof AdminEnseignantsRoute
   '/connexion/$role': typeof ConnexionRoleRoute
   '/eleve/consignes': typeof EleveConsignesRoute
@@ -228,7 +235,6 @@ export interface FileRoutesByFullPath {
   '/enseignant/analyses': typeof EnseignantAnalysesRoute
   '/enseignant/banque': typeof EnseignantBanqueRoute
   '/enseignant/classement': typeof EnseignantClassementRoute
-  '/enseignant/classes': typeof EnseignantClassesRoute
   '/enseignant/editeur': typeof EnseignantEditeurRoute
   '/enseignant/emploi-du-temps': typeof EnseignantEmploiDuTempsRoute
   '/enseignant/export': typeof EnseignantExportRoute
@@ -236,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/enseignant/importer': typeof EnseignantImporterRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/profil': typeof EnseignantProfilRoute
   '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
   '/enseignant/quiz': typeof EnseignantQuizRoute
   '/enseignant/resultats': typeof EnseignantResultatsRoute
@@ -251,6 +258,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRouteWithChildren
   '/en-attente': typeof EnAttenteRoute
   '/passer-le-quiz': typeof PasserLeQuizRoute
+  '/admin/classes': typeof AdminClassesRoute
   '/admin/enseignants': typeof AdminEnseignantsRoute
   '/connexion/$role': typeof ConnexionRoleRoute
   '/eleve/consignes': typeof EleveConsignesRoute
@@ -261,7 +269,6 @@ export interface FileRoutesByTo {
   '/enseignant/analyses': typeof EnseignantAnalysesRoute
   '/enseignant/banque': typeof EnseignantBanqueRoute
   '/enseignant/classement': typeof EnseignantClassementRoute
-  '/enseignant/classes': typeof EnseignantClassesRoute
   '/enseignant/editeur': typeof EnseignantEditeurRoute
   '/enseignant/emploi-du-temps': typeof EnseignantEmploiDuTempsRoute
   '/enseignant/export': typeof EnseignantExportRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/enseignant/importer': typeof EnseignantImporterRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/profil': typeof EnseignantProfilRoute
   '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
   '/enseignant/quiz': typeof EnseignantQuizRoute
   '/enseignant/resultats': typeof EnseignantResultatsRoute
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/en-attente': typeof EnAttenteRoute
   '/enseignant': typeof EnseignantRouteWithChildren
   '/passer-le-quiz': typeof PasserLeQuizRoute
+  '/admin/classes': typeof AdminClassesRoute
   '/admin/enseignants': typeof AdminEnseignantsRoute
   '/connexion/$role': typeof ConnexionRoleRoute
   '/eleve/consignes': typeof EleveConsignesRoute
@@ -297,7 +306,6 @@ export interface FileRoutesById {
   '/enseignant/analyses': typeof EnseignantAnalysesRoute
   '/enseignant/banque': typeof EnseignantBanqueRoute
   '/enseignant/classement': typeof EnseignantClassementRoute
-  '/enseignant/classes': typeof EnseignantClassesRoute
   '/enseignant/editeur': typeof EnseignantEditeurRoute
   '/enseignant/emploi-du-temps': typeof EnseignantEmploiDuTempsRoute
   '/enseignant/export': typeof EnseignantExportRoute
@@ -305,6 +313,7 @@ export interface FileRoutesById {
   '/enseignant/importer': typeof EnseignantImporterRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
+  '/enseignant/profil': typeof EnseignantProfilRoute
   '/enseignant/questions-pretes': typeof EnseignantQuestionsPretesRoute
   '/enseignant/quiz': typeof EnseignantQuizRoute
   '/enseignant/resultats': typeof EnseignantResultatsRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/en-attente'
     | '/enseignant'
     | '/passer-le-quiz'
+    | '/admin/classes'
     | '/admin/enseignants'
     | '/connexion/$role'
     | '/eleve/consignes'
@@ -334,7 +344,6 @@ export interface FileRouteTypes {
     | '/enseignant/analyses'
     | '/enseignant/banque'
     | '/enseignant/classement'
-    | '/enseignant/classes'
     | '/enseignant/editeur'
     | '/enseignant/emploi-du-temps'
     | '/enseignant/export'
@@ -342,6 +351,7 @@ export interface FileRouteTypes {
     | '/enseignant/importer'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
+    | '/enseignant/profil'
     | '/enseignant/questions-pretes'
     | '/enseignant/quiz'
     | '/enseignant/resultats'
@@ -357,6 +367,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/en-attente'
     | '/passer-le-quiz'
+    | '/admin/classes'
     | '/admin/enseignants'
     | '/connexion/$role'
     | '/eleve/consignes'
@@ -367,7 +378,6 @@ export interface FileRouteTypes {
     | '/enseignant/analyses'
     | '/enseignant/banque'
     | '/enseignant/classement'
-    | '/enseignant/classes'
     | '/enseignant/editeur'
     | '/enseignant/emploi-du-temps'
     | '/enseignant/export'
@@ -375,6 +385,7 @@ export interface FileRouteTypes {
     | '/enseignant/importer'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
+    | '/enseignant/profil'
     | '/enseignant/questions-pretes'
     | '/enseignant/quiz'
     | '/enseignant/resultats'
@@ -392,6 +403,7 @@ export interface FileRouteTypes {
     | '/en-attente'
     | '/enseignant'
     | '/passer-le-quiz'
+    | '/admin/classes'
     | '/admin/enseignants'
     | '/connexion/$role'
     | '/eleve/consignes'
@@ -402,7 +414,6 @@ export interface FileRouteTypes {
     | '/enseignant/analyses'
     | '/enseignant/banque'
     | '/enseignant/classement'
-    | '/enseignant/classes'
     | '/enseignant/editeur'
     | '/enseignant/emploi-du-temps'
     | '/enseignant/export'
@@ -410,6 +421,7 @@ export interface FileRouteTypes {
     | '/enseignant/importer'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
+    | '/enseignant/profil'
     | '/enseignant/questions-pretes'
     | '/enseignant/quiz'
     | '/enseignant/resultats'
@@ -475,6 +487,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/passer-le-quiz'
       preLoaderRoute: typeof PasserLeQuizRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/classes': {
+      id: '/admin/classes'
+      path: '/classes'
+      fullPath: '/admin/classes'
+      preLoaderRoute: typeof AdminClassesRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/enseignants': {
       id: '/admin/enseignants'
@@ -560,13 +579,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnseignantClassementRouteImport
       parentRoute: typeof EnseignantRoute
     }
-    '/enseignant/classes': {
-      id: '/enseignant/classes'
-      path: '/classes'
-      fullPath: '/enseignant/classes'
-      preLoaderRoute: typeof EnseignantClassesRouteImport
-      parentRoute: typeof EnseignantRoute
-    }
     '/enseignant/editeur': {
       id: '/enseignant/editeur'
       path: '/editeur'
@@ -614,6 +626,13 @@ declare module '@tanstack/react-router' {
       path: '/pdf'
       fullPath: '/enseignant/pdf'
       preLoaderRoute: typeof EnseignantPdfRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
+    '/enseignant/profil': {
+      id: '/enseignant/profil'
+      path: '/profil'
+      fullPath: '/enseignant/profil'
+      preLoaderRoute: typeof EnseignantProfilRouteImport
       parentRoute: typeof EnseignantRoute
     }
     '/enseignant/questions-pretes': {
@@ -669,10 +688,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminClassesRoute: typeof AdminClassesRoute
   AdminEnseignantsRoute: typeof AdminEnseignantsRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminClassesRoute: AdminClassesRoute,
   AdminEnseignantsRoute: AdminEnseignantsRoute,
 }
 
@@ -702,7 +723,6 @@ interface EnseignantRouteChildren {
   EnseignantAnalysesRoute: typeof EnseignantAnalysesRoute
   EnseignantBanqueRoute: typeof EnseignantBanqueRoute
   EnseignantClassementRoute: typeof EnseignantClassementRoute
-  EnseignantClassesRoute: typeof EnseignantClassesRoute
   EnseignantEditeurRoute: typeof EnseignantEditeurRoute
   EnseignantEmploiDuTempsRoute: typeof EnseignantEmploiDuTempsRoute
   EnseignantExportRoute: typeof EnseignantExportRoute
@@ -710,6 +730,7 @@ interface EnseignantRouteChildren {
   EnseignantImporterRoute: typeof EnseignantImporterRoute
   EnseignantNouveauQuizRoute: typeof EnseignantNouveauQuizRoute
   EnseignantPdfRoute: typeof EnseignantPdfRoute
+  EnseignantProfilRoute: typeof EnseignantProfilRoute
   EnseignantQuestionsPretesRoute: typeof EnseignantQuestionsPretesRoute
   EnseignantQuizRoute: typeof EnseignantQuizRoute
   EnseignantResultatsRoute: typeof EnseignantResultatsRoute
@@ -723,7 +744,6 @@ const EnseignantRouteChildren: EnseignantRouteChildren = {
   EnseignantAnalysesRoute: EnseignantAnalysesRoute,
   EnseignantBanqueRoute: EnseignantBanqueRoute,
   EnseignantClassementRoute: EnseignantClassementRoute,
-  EnseignantClassesRoute: EnseignantClassesRoute,
   EnseignantEditeurRoute: EnseignantEditeurRoute,
   EnseignantEmploiDuTempsRoute: EnseignantEmploiDuTempsRoute,
   EnseignantExportRoute: EnseignantExportRoute,
@@ -731,6 +751,7 @@ const EnseignantRouteChildren: EnseignantRouteChildren = {
   EnseignantImporterRoute: EnseignantImporterRoute,
   EnseignantNouveauQuizRoute: EnseignantNouveauQuizRoute,
   EnseignantPdfRoute: EnseignantPdfRoute,
+  EnseignantProfilRoute: EnseignantProfilRoute,
   EnseignantQuestionsPretesRoute: EnseignantQuestionsPretesRoute,
   EnseignantQuizRoute: EnseignantQuizRoute,
   EnseignantResultatsRoute: EnseignantResultatsRoute,

@@ -9,7 +9,7 @@ This document describes how a student takes a quiz on QuizArena, using two UML d
  
 ## 1. Sequence Diagram: Student Takes a Quiz
  
-![Sequence diagram of a student selecting, starting and submitting a quiz](diagram/sequence-diagram.png)
+![Sequence diagram of a student selecting, starting and submitting a quiz](diagrams/sequence-diagram.png)
  
 ### Participants
  
@@ -57,7 +57,7 @@ The `ALT` block shows two alternative outcomes:
  
 ## 2. State Diagram: Life Cycle of a Quiz Attempt
  
-![State diagram of a quiz attempt](diagram/state-diagram.png)
+![State diagram of a quiz attempt](diagrams/state-diagram.png)
  
 ### States
  
