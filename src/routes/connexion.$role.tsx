@@ -27,7 +27,7 @@ function Connexion() {
   const { role } = Route.useParams();
   const navigate = useNavigate();
   const { configured, refreshProfile } = useAuth();
-  const { dict, formatError } = useI18n();
+  const { locale, dict, formatError } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -131,7 +131,15 @@ function Connexion() {
             />
             <button
               type="button"
-              aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+              aria-label={
+                showPassword
+                  ? locale === "en"
+                    ? "Hide password"
+                    : "Masquer le mot de passe"
+                  : locale === "en"
+                    ? "Show password"
+                    : "Afficher le mot de passe"
+              }
               aria-pressed={showPassword}
               onClick={() => setShowPassword((prev) => !prev)}
               className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
