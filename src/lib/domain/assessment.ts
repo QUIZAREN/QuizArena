@@ -6,15 +6,15 @@ import type {
   QuizStatus,
 } from "@/lib/supabase/database.types";
 
-/** Canonical French subjects and school grade levels. */
+/** Canonical Computer Science modules and school grade levels. */
 export const SUBJECTS = [
-  "Mathématiques",
-  "Français",
-  "Histoire",
-  "Géographie",
-  "SVT",
-  "Physique-Chimie",
-  "Anglais",
+  "Algorithmique",
+  "Architecture des ordinateurs",
+  "Programmation Web",
+  "Bases de données",
+  "Réseaux informatiques",
+  "Systèmes d'exploitation",
+  "Structures de données",
 ] as const;
 
 export const GRADE_LEVELS = ["6e", "5e", "4e", "3e", "Seconde", "Première", "Terminale"] as const;

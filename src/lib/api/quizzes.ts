@@ -270,27 +270,12 @@ export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
     quiz = data;
   }
 
-  const { error: delErr } = await supabase.from("quiz_assignments").delete().eq("quiz_id", quiz.id);
-  if (delErr) throw delErr;
-
-  if (!isRevision) {
-    const rows = [
-      ...Array.from(new Set(input.studentIds)).map((student_id) => ({
-        quiz_id: quiz.id,
-        student_id,
-        class_id: null,
-      })),
-      ...Array.from(new Set(input.classIds)).map((class_id) => ({
-        quiz_id: quiz.id,
-        student_id: null,
-        class_id,
-      })),
-    ];
-    if (rows.length > 0) {
-      const { error: insErr } = await supabase.from("quiz_assignments").insert(rows);
-      if (insErr) throw insErr;
-    }
-  }
+  const { error: assignErr } = await supabase.rpc("check_and_save_quiz_assignments", {
+    p_quiz_id: quiz.id,
+    p_class_ids: isRevision ? [] : Array.from(new Set(input.classIds)),
+    p_student_ids: isRevision ? [] : Array.from(new Set(input.studentIds)),
+  });
+  if (assignErr) throw assignErr;
 
   return quiz;
 }

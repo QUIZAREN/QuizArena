@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   BookOpen,
   CalendarClock,
   Clock,
   FlaskConical,
-  MapPin,
+  Loader2,
   NotebookPen,
+  Pencil,
   Plus,
-  RotateCcw,
   Sparkles,
   Trash2,
   UserRound,
@@ -36,14 +37,20 @@ import {
 } from "@/components/ui/select";
 import { SelectField, StatusBadge, TextField } from "@/components/qa/kit";
 import { getGroupTheme, TeacherHero, TeacherStatCard } from "@/components/qa/teacher-fx";
+import { listTeacherClasses, type ClassWithMembers } from "@/lib/api/classes";
 import {
-  djangoTeacherApi,
-  type DjangoGroup,
-  type DjangoQuiz,
-  type DjangoTimetableSlot,
-} from "@/lib/api/django-teacher";
-import { listTeacherClasses } from "@/lib/api/classes";
+  createTimetableSlot,
+  deleteTimetableSlot,
+  listClassesTimetable,
+  removeLiveTestFromClassTimetable,
+  updateTimetableSlot,
+  type ClassScheduleData,
+  type TimetableSlotRow,
+  type TimetableSlotType,
+} from "@/lib/api/timetable";
+import { useAuth } from "@/lib/auth/auth-context";
 import { SUBJECTS } from "@/lib/domain/assessment";
+import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { seo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
@@ -59,40 +66,29 @@ const DAYS = [
   { id: 3, label: "Mardi" },
   { id: 4, label: "Mercredi" },
   { id: 5, label: "Jeudi" },
+  { id: 6, label: "Vendredi" },
+  { id: 7, label: "Samedi" },
 ] as const;
 
-type SlotType = "course" | "exam" | "lab";
-
 const slotMeta: Record<
-  SlotType,
+  TimetableSlotType,
   { label: string; icon: typeof BookOpen; tone: "primary" | "warning" | "neutral"; ring: string }
 > = {
-  course: {
+  test: {
     label: "Test",
     icon: BookOpen,
     tone: "neutral",
     ring: "border-l-4 border-l-indigo-500 bg-card hover:bg-indigo-500/5",
   },
-  exam: {
+  devoir: {
     label: "Devoir",
     icon: NotebookPen,
     tone: "primary",
     ring: "border-l-4 border-l-emerald-500 bg-emerald-500/6 hover:bg-emerald-500/12",
   },
-  lab: {
-    label: "Révision",
-    icon: RotateCcw,
-    tone: "warning",
-    ring: "border-l-4 border-l-cyan-500 bg-cyan-500/6 hover:bg-cyan-500/12",
-  },
 };
 
-const SLOT_TYPES: SlotType[] = ["course", "exam", "lab"];
-
-type GroupScheduleData = {
-  slots: DjangoTimetableSlot[];
-  live_tests: DjangoQuiz[];
-};
+const SLOT_TYPES: TimetableSlotType[] = ["test", "devoir"];
 
 function parseMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
@@ -100,7 +96,7 @@ function parseMinutes(hhmm: string): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-function formatTotalDuration(slots: DjangoTimetableSlot[]): string {
+function formatTotalDuration(slots: TimetableSlotRow[]): string {
   const total = slots.reduce((sum, s) => {
     const diff = parseMinutes(s.end_time) - parseMinutes(s.start_time);
     return sum + (diff > 0 ? diff : 0);
@@ -130,63 +126,51 @@ function getLiveTestDayInfo(
 }
 
 function EmploiDuTemps() {
-  const [groups, setGroups] = useState<DjangoGroup[]>([]);
-  const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
-  const [schedulesByGroup, setSchedulesByGroup] = useState<Record<number, GroupScheduleData>>({});
-  const [loading, setLoading] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const { profile } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [slideDir, setSlideDir] = useState<"right" | "left">("right");
-  const [typeFilter, setTypeFilter] = useState<"all" | SlotType>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | TimetableSlotType>("all");
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
   const [newDay, setNewDay] = useState("1");
   const [newStart, setNewStart] = useState("15:00");
   const [newEnd, setNewEnd] = useState("16:00");
-  const [newSubject, setNewSubject] = useState<string>(SUBJECTS[0]);
-  const [newRoom, setNewRoom] = useState("Salle 101");
-  const [newTeacher, setNewTeacher] = useState("");
-  const [newType, setNewType] = useState<SlotType>("course");
-
-  const loadGroupTimetable = useCallback(async (gid: number, showSpinner = true) => {
-    if (showSpinner) setLoading(true);
-    try {
-      const res = await djangoTeacherApi.getGroupTimetable(gid);
-      setSchedulesByGroup((prev) => ({
-        ...prev,
-        [gid]: { slots: res.slots, live_tests: res.live_tests },
-      }));
-      setApiError(null);
-    } catch (err) {
-      setApiError(err instanceof Error ? err.message : "Erreur de chargement.");
-    } finally {
-      if (showSpinner) setLoading(false);
-    }
-  }, []);
+  const [newSubject, setNewSubject] = useState<string>(profile?.subject ?? SUBJECTS[0]);
+  const [newTeacher, setNewTeacher] = useState(profile?.full_name ?? "");
+  const [newType, setNewType] = useState<TimetableSlotType>("test");
 
   useEffect(() => {
-    const nameKey = (name: string) => name.toLowerCase().replace(/\s+/g, "");
-    // RLS : seules les classes attribuées à l’enseignant connecté sont renvoyées
-    Promise.all([djangoTeacherApi.listGroups(), listTeacherClasses("")])
-      .then(([res, classes]) => {
-        const mine = new Set(classes.map((c) => nameKey(c.name)));
-        const assigned = res.groups.filter((g) => mine.has(nameKey(g.name)));
-        setGroups(assigned);
-        setApiError(null);
-        const [first, ...others] = assigned;
-        if (!first) {
-          setLoading(false);
-          return;
-        }
-        setSelectedGroupId(first.id);
-        void loadGroupTimetable(first.id);
-        // Précharge les autres groupes (compteurs de tests live, changement instantané)
-        others.forEach((g) => void loadGroupTimetable(g.id, false));
-      })
-      .catch((err) => {
-        setApiError(err instanceof Error ? err.message : "Impossible de charger vos groupes.");
-        setLoading(false);
-      });
-  }, [loadGroupTimetable]);
+    if (profile?.full_name && !newTeacher) setNewTeacher(profile.full_name);
+    if (profile?.subject && (SUBJECTS as readonly string[]).includes(profile.subject)) {
+      setNewSubject(profile.subject);
+    }
+  }, [profile?.full_name, profile?.subject, newTeacher]);
+
+  const classesQuery = useQuery({
+    queryKey: ["teacher", "classes", profile?.id],
+    queryFn: () => listTeacherClasses(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const groups: ClassWithMembers[] = useMemo(() => classesQuery.data ?? [], [classesQuery.data]);
+  const classIds = useMemo(() => groups.map((g) => g.id), [groups]);
+
+  useEffect(() => {
+    if (groups.length > 0 && (!selectedGroupId || !groups.some((g) => g.id === selectedGroupId))) {
+      setSelectedGroupId(groups[0]!.id);
+    }
+  }, [groups, selectedGroupId]);
+
+  const timetableQuery = useQuery({
+    queryKey: ["teacher", "timetable", profile?.id, classIds],
+    queryFn: () => listClassesTimetable(classIds),
+    enabled: classIds.length > 0,
+  });
+
+  const schedulesByGroup: Record<string, ClassScheduleData> = timetableQuery.data ?? {};
 
   const activeIndex = useMemo(() => {
     const idx = groups.findIndex((g) => g.id === selectedGroupId);
@@ -195,9 +179,9 @@ function EmploiDuTemps() {
 
   const activeGroup = groups[activeIndex] ?? null;
   const activeTheme = getGroupTheme(activeIndex);
-  const currentData = (activeGroup && schedulesByGroup[activeGroup.id]) || {
+  const currentData: ClassScheduleData = (activeGroup && schedulesByGroup[activeGroup.id]) || {
     slots: [],
-    live_tests: [],
+    liveTests: [],
   };
 
   const selectGroupByIndex = useCallback(
@@ -208,11 +192,8 @@ function EmploiDuTemps() {
       if (!target) return;
       setSlideDir(forcedDir ?? (wrapped >= activeIndex ? "right" : "left"));
       setSelectedGroupId(target.id);
-      if (!schedulesByGroup[target.id]) {
-        void loadGroupTimetable(target.id);
-      }
     },
-    [activeIndex, groups, loadGroupTimetable, schedulesByGroup],
+    [activeIndex, groups],
   );
 
   useEffect(() => {
@@ -232,71 +213,118 @@ function EmploiDuTemps() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeIndex, groups.length, modalOpen, selectGroupByIndex]);
 
-  const handleAddSlot = async () => {
-    if (!selectedGroupId) return;
-    try {
-      await djangoTeacherApi.addSlot({
-        group: selectedGroupId,
-        day_of_week: Number(newDay),
-        start_time: newStart,
-        end_time: newEnd,
+  const openCreateModal = (dayId = "1") => {
+    setEditingSlotId(null);
+    setNewDay(dayId);
+    setNewStart("15:00");
+    setNewEnd("16:00");
+    setNewSubject(
+      profile?.subject && (SUBJECTS as readonly string[]).includes(profile.subject)
+        ? profile.subject
+        : SUBJECTS[0],
+    );
+    setNewTeacher(profile?.full_name ?? "");
+    setNewType("test");
+    setModalOpen(true);
+  };
+
+  const openEditModal = (slot: TimetableSlotRow) => {
+    setEditingSlotId(slot.id);
+    setNewDay(String(slot.day_of_week));
+    setNewStart(slot.start_time);
+    setNewEnd(slot.end_time);
+    setNewSubject(slot.subject);
+    setNewTeacher(slot.teacher_name);
+    setNewType(slot.slot_type);
+    setModalOpen(true);
+  };
+
+  const saveSlotMutation = useMutation({
+    mutationFn: async () => {
+      if (!activeGroup || !profile) throw new Error("Aucun groupe sélectionné.");
+      if (editingSlotId) {
+        return updateTimetableSlot(editingSlotId, {
+          dayOfWeek: Number(newDay),
+          startTime: newStart,
+          endTime: newEnd,
+          subject: newSubject,
+          teacherName: newTeacher.trim() || profile.full_name,
+          slotType: newType,
+        });
+      }
+      return createTimetableSlot({
+        classId: activeGroup.id,
+        teacherId: profile.id,
+        dayOfWeek: Number(newDay),
+        startTime: newStart,
+        endTime: newEnd,
         subject: newSubject,
-        room: newRoom,
-        teacher_name: newTeacher.trim(),
-        slot_type: newType,
+        teacherName: newTeacher.trim() || profile.full_name,
+        slotType: newType,
       });
-      toast.success("Créneau ajouté à l’emploi du temps");
+    },
+    onSuccess: () => {
+      toast.success(
+        editingSlotId
+          ? "Créneau mis à jour dans l’emploi du temps"
+          : "Créneau ajouté à l’emploi du temps",
+      );
       setModalOpen(false);
-      setNewTeacher("");
-      await loadGroupTimetable(selectedGroupId, false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Impossible d’ajouter le créneau.");
-    }
-  };
+      setEditingSlotId(null);
+      void queryClient.invalidateQueries({ queryKey: ["teacher", "timetable"] });
+    },
+    onError: (err) => toast.error(toFrenchErrorMessage(err)),
+  });
 
-  const handleDeleteSlot = async (slotId: number, groupId: number) => {
-    try {
-      await djangoTeacherApi.deleteSlot(slotId);
+  const deleteSlotMutation = useMutation({
+    mutationFn: (slotId: string) => deleteTimetableSlot(slotId),
+    onSuccess: () => {
       toast.success("Créneau supprimé");
-      await loadGroupTimetable(groupId, false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erreur.");
-    }
-  };
+      void queryClient.invalidateQueries({ queryKey: ["teacher", "timetable"] });
+    },
+    onError: (err) => toast.error(toFrenchErrorMessage(err)),
+  });
 
-  const handleDeleteLiveTest = async (quizId: number, groupId: number) => {
-    try {
-      await djangoTeacherApi.deleteQuiz(quizId);
+  const deleteLiveTestMutation = useMutation({
+    mutationFn: ({ quizId, classId }: { quizId: string; classId: string }) =>
+      removeLiveTestFromClassTimetable(quizId, classId),
+    onSuccess: () => {
       toast.success("Test live retiré de l’emploi du temps");
-      await loadGroupTimetable(groupId, false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Suppression impossible.");
-    }
-  };
+      void queryClient.invalidateQueries({ queryKey: ["teacher", "timetable"] });
+    },
+    onError: (err) => toast.error(toFrenchErrorMessage(err)),
+  });
 
-  const devoirsAndRevisions = currentData.slots.filter(
-    (s) => s.slot_type === "exam" || s.slot_type === "lab",
-  ).length;
+  const loading = classesQuery.isLoading || (classIds.length > 0 && timetableQuery.isLoading);
+  const queryError = classesQuery.error ?? timetableQuery.error;
+  const devoirsCount = currentData.slots.filter((s) => s.slot_type === "devoir").length;
 
   return (
     <>
       <TeacherHero
         icon={CalendarClock}
         accent={activeTheme.id}
-        eyebrow="Emploi du temps par groupe"
+        eyebrow="Emploi du temps en ligne"
         title={activeGroup ? `Planning · ${activeGroup.name}` : "Emploi du temps"}
         subtitle={
           activeGroup
-            ? `${activeGroup.student_count} élèves · Cliquez sur un groupe pour afficher son planning.`
-            : "Aucun groupe à afficher."
+            ? `${activeGroup.members.length} élève${activeGroup.members.length > 1 ? "s" : ""} · Planifiez vos Tests et Devoirs en ligne sans chevauchement.`
+            : "Aucun groupe attribué pour le moment (demandez à l’administrateur de vous assigner un groupe)."
         }
         actions={
           <>
-            <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+            <Dialog
+              open={modalOpen}
+              onOpenChange={(open) => {
+                setModalOpen(open);
+                if (!open) setEditingSlotId(null);
+              }}
+            >
               <DialogTrigger asChild>
                 <Button
                   size="sm"
-                  disabled={!selectedGroupId}
+                  disabled={!activeGroup}
+                  onClick={() => openCreateModal()}
                   className="border border-white/25 bg-white/18 text-white hover:bg-white/28"
                 >
                   <Plus className="size-4" /> Ajouter un créneau
@@ -306,7 +334,8 @@ function EmploiDuTemps() {
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
                     <span className={cn("size-3 rounded-full", activeTheme.dot)} />
-                    Nouveau créneau — {activeGroup?.name}
+                    {editingSlotId ? "Modifier le créneau" : "Nouveau créneau"} —{" "}
+                    {activeGroup?.name}
                   </DialogTitle>
                 </DialogHeader>
                 <div className="space-y-3">
@@ -341,23 +370,20 @@ function EmploiDuTemps() {
                       onChange={(e) => setNewEnd(e.target.value)}
                     />
                   </div>
-                  <SelectField
-                    id="slot-sub"
-                    label="Matière"
-                    value={newSubject}
-                    onValueChange={setNewSubject}
-                    options={SUBJECTS}
-                  />
                   <div className="grid grid-cols-2 gap-3">
-                    <TextField
-                      id="slot-room"
-                      label="Salle"
-                      value={newRoom}
-                      onChange={(e) => setNewRoom(e.target.value)}
+                    <SelectField
+                      id="slot-sub"
+                      label="Module"
+                      value={newSubject}
+                      onValueChange={setNewSubject}
+                      options={SUBJECTS}
                     />
                     <div className="space-y-1.5">
-                      <Label>Type</Label>
-                      <Select value={newType} onValueChange={(v) => setNewType(v as SlotType)}>
+                      <Label>Type d’évaluation</Label>
+                      <Select
+                        value={newType}
+                        onValueChange={(v) => setNewType(v as TimetableSlotType)}
+                      >
                         <SelectTrigger className="h-10 rounded-[9px]">
                           <SelectValue />
                         </SelectTrigger>
@@ -384,10 +410,14 @@ function EmploiDuTemps() {
                     Annuler
                   </Button>
                   <Button
+                    disabled={saveSlotMutation.isPending}
                     className={cn("bg-gradient-to-r text-white", activeTheme.gradient)}
-                    onClick={() => void handleAddSlot()}
+                    onClick={() => saveSlotMutation.mutate()}
                   >
-                    Ajouter le créneau
+                    {saveSlotMutation.isPending ? (
+                      <Loader2 className="mr-1.5 size-4 animate-spin" />
+                    ) : null}
+                    {editingSlotId ? "Enregistrer" : "Ajouter le créneau"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -405,12 +435,12 @@ function EmploiDuTemps() {
         }
       />
 
-      {apiError ? (
+      {queryError ? (
         <div
           role="alert"
           className="mb-5 rounded-[14px] border border-danger bg-danger-soft p-4 text-sm text-danger-text"
         >
-          {apiError}
+          {toFrenchErrorMessage(queryError)}
         </div>
       ) : null}
 
@@ -420,10 +450,16 @@ function EmploiDuTemps() {
         role="tablist"
         aria-label="Choisir un groupe"
       >
+        {groups.length === 0 && !loading ? (
+          <p className="text-sm text-muted-foreground">
+            Aucun groupe ne vous est encore attribué. L’administrateur peut vous assigner un groupe
+            dans <strong>Classes et groupes</strong>.
+          </p>
+        ) : null}
         {groups.map((g, idx) => {
           const gTheme = getGroupTheme(idx);
-          const active = selectedGroupId === g.id;
-          const gLiveCount = schedulesByGroup[g.id]?.live_tests.length ?? 0;
+          const active = activeGroup?.id === g.id;
+          const gLiveCount = schedulesByGroup[g.id]?.liveTests.length ?? 0;
           return (
             <button
               key={g.id}
@@ -449,7 +485,7 @@ function EmploiDuTemps() {
                   active ? "bg-white/22 text-white" : "bg-muted text-muted-foreground",
                 )}
               >
-                {g.student_count} él.
+                {g.members.length} él.
               </span>
               {gLiveCount > 0 ? (
                 <span
@@ -471,14 +507,14 @@ function EmploiDuTemps() {
       </div>
 
       <div
-        key={selectedGroupId}
+        key={activeGroup?.id ?? "empty"}
         className={cn("space-y-5", slideDir === "right" ? "qa-slide-right" : "qa-slide-left")}
       >
         <div className="qa-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <TeacherStatCard
             label="Groupe affiché"
             value={activeGroup?.name ?? "—"}
-            hint={`${activeGroup?.student_count ?? 0} élèves inscrits`}
+            hint={`${activeGroup?.members.length ?? 0} élèves inscrits`}
             icon={Users}
             accent={activeTheme.id}
           />
@@ -490,22 +526,22 @@ function EmploiDuTemps() {
             accent="cyan"
           />
           <TeacherStatCard
-            label="Devoirs & révisions"
-            value={String(devoirsAndRevisions)}
+            label="Devoirs planifiés"
+            value={String(devoirsCount)}
             hint="Séances de la semaine"
             icon={FlaskConical}
             accent="emerald"
           />
           <TeacherStatCard
             label="Tests live"
-            value={String(currentData.live_tests.length)}
+            value={String(currentData.liveTests.length)}
             hint="Programmés pour ce groupe"
             icon={Zap}
             accent="amber"
           />
         </div>
 
-        {/* Filtres : Test, Devoir, Révision */}
+        {/* Filtres : Test, Devoir */}
         <div className="flex flex-wrap items-center gap-2">
           {(["all", ...SLOT_TYPES] as const).map((id) => (
             <button
@@ -516,7 +552,10 @@ function EmploiDuTemps() {
               className={cn(
                 "h-8 cursor-pointer rounded-full border px-3 text-xs font-semibold transition-all",
                 typeFilter === id
-                  ? cn("border-transparent bg-gradient-to-r text-white shadow-sm", activeTheme.gradient)
+                  ? cn(
+                      "border-transparent bg-gradient-to-r text-white shadow-sm",
+                      activeTheme.gradient,
+                    )
                   : "bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground",
               )}
             >
@@ -525,14 +564,15 @@ function EmploiDuTemps() {
           ))}
         </div>
 
-        <div className="qa-stagger grid gap-4 md:grid-cols-5">
+        <div className="qa-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
           {DAYS.map((day) => {
             const daySlots = currentData.slots.filter(
-              (s) => s.day_of_week === day.id && (typeFilter === "all" || s.slot_type === typeFilter),
+              (s) =>
+                s.day_of_week === day.id && (typeFilter === "all" || s.slot_type === typeFilter),
             );
             const dayTests =
-              typeFilter === "all" || typeFilter === "course"
-                ? currentData.live_tests.filter(
+              typeFilter === "all" || typeFilter === "test"
+                ? currentData.liveTests.filter(
                     (t) => getLiveTestDayInfo(t.scheduled_start_at)?.dayId === day.id,
                   )
                 : [];
@@ -568,25 +608,26 @@ function EmploiDuTemps() {
                     </div>
                   ) : dayCount === 0 ? (
                     <div className="flex h-28 flex-col items-center justify-center rounded-[12px] border border-dashed bg-muted/20 p-3 text-center">
-                      <span className="text-xs font-medium text-muted-foreground">Journée libre</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewDay(String(day.id));
-                          setModalOpen(true);
-                        }}
-                        className={cn(
-                          "mt-2 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors hover:underline",
-                          activeTheme.text,
-                        )}
-                      >
-                        + Ajouter
-                      </button>
+                      <span className="text-xs font-medium text-muted-foreground">
+                        Journée libre
+                      </span>
+                      {activeGroup ? (
+                        <button
+                          type="button"
+                          onClick={() => openCreateModal(String(day.id))}
+                          className={cn(
+                            "mt-2 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors hover:underline",
+                            activeTheme.text,
+                          )}
+                        >
+                          + Ajouter
+                        </button>
+                      ) : null}
                     </div>
                   ) : (
                     <ul className="space-y-2.5">
                       {daySlots.map((s) => {
-                        const meta = slotMeta[s.slot_type as SlotType] ?? slotMeta.course;
+                        const meta = slotMeta[s.slot_type] ?? slotMeta.test;
                         const TypeIcon = meta.icon;
                         return (
                           <li
@@ -601,32 +642,34 @@ function EmploiDuTemps() {
                                 <Clock className="size-3 opacity-70" />
                                 {s.start_time}–{s.end_time}
                               </span>
-                              <button
-                                type="button"
-                                aria-label="Supprimer ce créneau"
-                                onClick={() =>
-                                  activeGroup && void handleDeleteSlot(s.id, activeGroup.id)
-                                }
-                                className="cursor-pointer rounded p-0.5 opacity-40 transition-all hover:bg-danger-soft hover:text-danger-text hover:opacity-100"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  aria-label="Modifier ce créneau"
+                                  onClick={() => openEditModal(s)}
+                                  className="cursor-pointer rounded p-0.5 opacity-40 transition-all hover:bg-primary-soft hover:text-primary-text hover:opacity-100"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Supprimer ce créneau"
+                                  onClick={() => deleteSlotMutation.mutate(s.id)}
+                                  className="cursor-pointer rounded p-0.5 opacity-40 transition-all hover:bg-danger-soft hover:text-danger-text hover:opacity-100"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </div>
                             </div>
                             <p className="mt-1.5 text-[13px] leading-snug font-semibold text-foreground">
                               {s.subject}
                             </p>
-                            <div className="mt-1.5 space-y-0.5 text-[11px] text-muted-foreground">
-                              <p className="flex items-center gap-1">
-                                <MapPin className="size-3 shrink-0" />
-                                <span className="truncate">{s.room || "Salle ?"}</span>
+                            {s.teacher_name ? (
+                              <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                                <UserRound className="size-3 shrink-0" />
+                                <span className="truncate">{s.teacher_name}</span>
                               </p>
-                              {s.teacher_name ? (
-                                <p className="flex items-center gap-1">
-                                  <UserRound className="size-3 shrink-0" />
-                                  <span className="truncate">{s.teacher_name}</span>
-                                </p>
-                              ) : null}
-                            </div>
+                            ) : null}
                             <div className="mt-2">
                               <StatusBadge tone={meta.tone}>
                                 <TypeIcon className="mr-1 size-3" />
@@ -653,7 +696,11 @@ function EmploiDuTemps() {
                                 type="button"
                                 aria-label={`Retirer ${t.title}`}
                                 onClick={() =>
-                                  activeGroup && void handleDeleteLiveTest(t.id, activeGroup.id)
+                                  activeGroup &&
+                                  deleteLiveTestMutation.mutate({
+                                    quizId: t.id,
+                                    classId: activeGroup.id,
+                                  })
                                 }
                                 className="cursor-pointer rounded p-0.5 text-amber-800/70 transition-colors hover:bg-danger-soft hover:text-danger-text dark:text-amber-200/70"
                               >

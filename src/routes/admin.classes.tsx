@@ -72,6 +72,7 @@ function AdminClassesPage() {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
     void queryClient.invalidateQueries({ queryKey: ["teacher", "classes"] });
+    void queryClient.invalidateQueries({ queryKey: ["teacher", "timetable"] });
   };
 
   const classes = classesQuery.data ?? [];
