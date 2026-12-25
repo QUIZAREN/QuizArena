@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -541,13 +541,19 @@ function NouveauQuiz() {
                     className={cn(
                       "rounded-[12px] border p-4",
                       checkingAvail && "bg-muted/50",
-                      !checkingAvail && availability?.available && "border-success bg-success-soft text-success-text",
-                      !checkingAvail && availability && !availability.available && "border-danger bg-danger-soft text-danger-text",
+                      !checkingAvail &&
+                        availability?.available &&
+                        "border-success bg-success-soft text-success-text",
+                      !checkingAvail &&
+                        availability &&
+                        !availability.available &&
+                        "border-danger bg-danger-soft text-danger-text",
                     )}
                   >
                     {checkingAvail ? (
                       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Clock className="size-4 animate-spin" /> Vérification de la disponibilité dans l’emploi du temps…
+                        <Clock className="size-4 animate-spin" /> Vérification de la disponibilité
+                        dans l’emploi du temps…
                       </p>
                     ) : availability?.available ? (
                       <div className="flex items-start gap-2.5">
@@ -557,8 +563,8 @@ function NouveauQuiz() {
                             Groupe {availability.group.name} disponible sur ce créneau !
                           </p>
                           <p className="text-sm opacity-90">
-                            {availability.day_label} {availability.date} de {availability.start_time} à{" "}
-                            {availability.end_time}.
+                            {availability.day_label} {availability.date} de{" "}
+                            {availability.start_time} à {availability.end_time}.
                           </p>
                         </div>
                       </div>
@@ -573,7 +579,8 @@ function NouveauQuiz() {
                             <ul className="mt-1 list-disc pl-4 text-sm">
                               {availability.conflicts.map((c, idx) => (
                                 <li key={idx}>
-                                  <strong>{c.title}</strong> ({c.start_time}–{c.end_time}) — {c.detail}
+                                  <strong>{c.title}</strong> ({c.start_time}–{c.end_time}) —{" "}
+                                  {c.detail}
                                 </li>
                               ))}
                             </ul>
@@ -633,19 +640,16 @@ function NouveauQuiz() {
               <section className="space-y-3 rounded-[9px] border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Élèves et classes autorisés</h2>
-                  <Link
-                    to="/enseignant/classes"
-                    className="text-xs font-medium text-primary-text hover:underline"
-                  >
-                    Gérer mes classes →
-                  </Link>
+                  <span className="text-xs text-muted-foreground">
+                    Groupes gérés par l’administration
+                  </span>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <fieldset className="space-y-2">
                     <legend className="text-sm font-medium">Classes et groupes</legend>
                     {classes.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
-                        Aucune classe créée pour le moment.
+                        Aucune classe ne vous est assignée pour le moment.
                       </p>
                     ) : (
                       classes.map((cls) => (
