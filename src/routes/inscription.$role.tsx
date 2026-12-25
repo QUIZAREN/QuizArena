@@ -8,7 +8,7 @@ import { AuthLayout, SelectField, TextField } from "@/components/qa/kit";
 import { signUpWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { SupabaseConfigNotice } from "@/lib/auth/route-guard";
-import { GRADE_LEVELS, SUBJECTS } from "@/lib/domain/assessment";
+import { SUBJECTS } from "@/lib/domain/assessment";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
@@ -44,8 +44,8 @@ function Inscription() {
       setError(dict.auth.passwordMismatch);
       return;
     }
-    if (!choice) {
-      setError(teacher ? dict.auth.chooseSubject : dict.auth.chooseGrade);
+    if (teacher && !choice) {
+      setError(dict.auth.chooseSubject);
       return;
     }
 
@@ -56,7 +56,7 @@ function Inscription() {
         password,
         fullName,
         role: teacher ? "teacher" : "student",
-        ...(teacher ? { subject: choice } : { gradeLevel: choice }),
+        ...(teacher ? { subject: choice } : {}),
       });
 
       if (!data.session) {
@@ -136,16 +136,7 @@ function Inscription() {
             options={SUBJECTS}
             placeholder={dict.auth.subjectPlaceholder}
           />
-        ) : (
-          <SelectField
-            id="level"
-            label={dict.auth.gradeLabel}
-            value={choice}
-            onValueChange={setChoice}
-            options={GRADE_LEVELS}
-            placeholder={dict.auth.gradePlaceholder}
-          />
-        )}
+        ) : null}
         <TextField
           id="password"
           label={dict.auth.passwordLabel}

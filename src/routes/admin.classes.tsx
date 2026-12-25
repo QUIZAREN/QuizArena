@@ -39,7 +39,7 @@ function AdminClassesPage() {
   const queryClient = useQueryClient();
 
   const [name, setName] = useState("");
-  const [gradeLevel, setGradeLevel] = useState<string>("5e");
+  const [gradeLevel, setGradeLevel] = useState<string>("1CP");
   const [subject, setSubject] = useState<string>(SUBJECTS[0]);
   const [description, setDescription] = useState("");
   const [initialTeacherIds, setInitialTeacherIds] = useState<string[]>([]);
@@ -47,7 +47,7 @@ function AdminClassesPage() {
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
-  const [editGradeLevel, setEditGradeLevel] = useState<string>("5e");
+  const [editGradeLevel, setEditGradeLevel] = useState<string>("1CP");
   const [editSubject, setEditSubject] = useState<string>(SUBJECTS[0]);
   const [editDescription, setEditDescription] = useState("");
 
@@ -84,7 +84,7 @@ function AdminClassesPage() {
       return;
     }
     setEditName(activeClass.name);
-    setEditGradeLevel(activeClass.grade_level ?? "5e");
+    setEditGradeLevel(activeClass.grade_level ?? "1CP");
     setEditSubject(activeClass.subject ?? SUBJECTS[0]);
     setEditDescription(activeClass.description ?? "");
   }, [activeClass]);

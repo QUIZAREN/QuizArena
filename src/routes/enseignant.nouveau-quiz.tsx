@@ -108,7 +108,7 @@ function NouveauQuiz() {
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState<string>(SUBJECTS[0]);
-  const [gradeLevel, setGradeLevel] = useState<string>("5e");
+  const [gradeLevel, setGradeLevel] = useState<string>("1CP");
   const [groupKeys, setGroupKeys] = useState<string[]>([]);
   const [studentIds, setStudentIds] = useState<string[]>([]);
   const [assessmentType, setAssessmentType] = useState<AssessmentType>("devoir");
