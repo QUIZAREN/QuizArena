@@ -9,7 +9,7 @@
 import type { AssessmentType, AttemptStatus, QuizStatus } from "@/lib/supabase/database.types";
 import type { AttemptStatePayload, CorrectionPayload } from "./attempts";
 const DJANGO_API_URL = (
-  import.meta.env.VITE_DJANGO_API_URL || ""
+  import.meta.env["VITE_DJANGO_API_URL"] || ""
 ).replace(/\/$/, "");
 
 function apiUrl(path: string) {
