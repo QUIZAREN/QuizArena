@@ -8,7 +8,13 @@
 
 import type { AssessmentType, AttemptStatus, QuizStatus } from "@/lib/supabase/database.types";
 import type { AttemptStatePayload, CorrectionPayload } from "./attempts";
+const DJANGO_API_URL = (
+  import.meta.env.VITE_DJANGO_API_URL || ""
+).replace(/\/$/, "");
 
+function apiUrl(path: string) {
+  return `${DJANGO_API_URL}${path}`;
+}
 export type StudentQuizAvailabilityState =
   | "open"
   | "in_progress"
@@ -153,7 +159,7 @@ async function studentRequest<T>(
 
   let res: Response;
   try {
-    res = await fetch(path, { ...init, headers });
+res = await fetch(apiUrl(path), { ...init, headers });
   } catch {
     throw new DjangoStudentApiError(
       "API Django inaccessible. Vérifiez que le serveur backend est démarré (npm run backend).",
@@ -323,8 +329,7 @@ export const djangoStudentApi = {
       formData.append("language", params.language);
 
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/student/pdf-quizzes/generate/");
-      xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+xhr.open("POST", apiUrl("/api/student/pdf-quizzes/generate/"));      xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
 
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && params.onUploadProgress) {
