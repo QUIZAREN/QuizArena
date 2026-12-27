@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { GraduationCap, MessageSquare, ShieldCheck } from "lucide-react";
+import { GraduationCap, LayoutDashboard, MessageSquare, ShieldCheck } from "lucide-react";
 
 import { SpaceShell, type NavGroup } from "@/components/qa/shell";
 import { RequireRole } from "@/lib/auth/route-guard";
@@ -13,8 +13,9 @@ function AdminLayout() {
     {
       title: dict.nav.admin.group,
       items: [
-        { to: "/admin/enseignants", label: dict.nav.admin.teachers, icon: ShieldCheck },
+        { to: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
         { to: "/admin/classes", label: dict.nav.admin.classes, icon: GraduationCap },
+        { to: "/admin/enseignants", label: dict.nav.admin.teachers, icon: ShieldCheck },
         { to: "/admin/messagerie", label: "Messagerie", icon: MessageSquare },
       ],
     },

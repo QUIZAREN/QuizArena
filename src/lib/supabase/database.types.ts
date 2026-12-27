@@ -456,6 +456,10 @@ export type Database = {
         };
         Returns: ConversationRow;
       };
+      get_admin_dashboard_stats: {
+        Args: { p_days?: number };
+        Returns: unknown;
+      };
     };
     Enums: {
       user_role: UserRole;

@@ -15,6 +15,7 @@ import { Route as EleveRouteImport } from './routes/eleve'
 import { Route as EnAttenteRouteImport } from './routes/en-attente'
 import { Route as EnseignantRouteImport } from './routes/enseignant'
 import { Route as PasserLeQuizRouteImport } from './routes/passer-le-quiz'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminClassesRouteImport } from './routes/admin.classes'
 import { Route as AdminEnseignantsRouteImport } from './routes/admin.enseignants'
 import { Route as AdminMessagerieRouteImport } from './routes/admin.messagerie'
@@ -76,6 +77,11 @@ const PasserLeQuizRoute = PasserLeQuizRouteImport.update({
   id: '/passer-le-quiz',
   path: '/passer-le-quiz',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
 } as any)
 const AdminClassesRoute = AdminClassesRouteImport.update({
   id: '/classes',
@@ -271,12 +277,12 @@ export interface FileRoutesByFullPath {
   '/enseignant/succes': typeof EnseignantSuccesRoute
   '/enseignant/suivi': typeof EnseignantSuiviRoute
   '/inscription/$role': typeof InscriptionRoleRoute
+  '/admin/': typeof AdminIndexRoute
   '/eleve/': typeof EleveIndexRoute
   '/enseignant/': typeof EnseignantIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/en-attente': typeof EnAttenteRoute
   '/passer-le-quiz': typeof PasserLeQuizRoute
   '/admin/classes': typeof AdminClassesRoute
@@ -308,6 +314,7 @@ export interface FileRoutesByTo {
   '/enseignant/succes': typeof EnseignantSuccesRoute
   '/enseignant/suivi': typeof EnseignantSuiviRoute
   '/inscription/$role': typeof InscriptionRoleRoute
+  '/admin': typeof AdminIndexRoute
   '/eleve': typeof EleveIndexRoute
   '/enseignant': typeof EnseignantIndexRoute
 }
@@ -348,6 +355,7 @@ export interface FileRoutesById {
   '/enseignant/succes': typeof EnseignantSuccesRoute
   '/enseignant/suivi': typeof EnseignantSuiviRoute
   '/inscription/$role': typeof InscriptionRoleRoute
+  '/admin/': typeof AdminIndexRoute
   '/eleve/': typeof EleveIndexRoute
   '/enseignant/': typeof EnseignantIndexRoute
 }
@@ -389,12 +397,12 @@ export interface FileRouteTypes {
     | '/enseignant/succes'
     | '/enseignant/suivi'
     | '/inscription/$role'
+    | '/admin/'
     | '/eleve/'
     | '/enseignant/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin'
     | '/en-attente'
     | '/passer-le-quiz'
     | '/admin/classes'
@@ -426,6 +434,7 @@ export interface FileRouteTypes {
     | '/enseignant/succes'
     | '/enseignant/suivi'
     | '/inscription/$role'
+    | '/admin'
     | '/eleve'
     | '/enseignant'
   id:
@@ -465,6 +474,7 @@ export interface FileRouteTypes {
     | '/enseignant/succes'
     | '/enseignant/suivi'
     | '/inscription/$role'
+    | '/admin/'
     | '/eleve/'
     | '/enseignant/'
   fileRoutesById: FileRoutesById
@@ -523,6 +533,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/passer-le-quiz'
       preLoaderRoute: typeof PasserLeQuizRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
     '/admin/classes': {
       id: '/admin/classes'
@@ -748,12 +765,14 @@ interface AdminRouteChildren {
   AdminClassesRoute: typeof AdminClassesRoute
   AdminEnseignantsRoute: typeof AdminEnseignantsRoute
   AdminMessagerieRoute: typeof AdminMessagerieRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminClassesRoute: AdminClassesRoute,
   AdminEnseignantsRoute: AdminEnseignantsRoute,
   AdminMessagerieRoute: AdminMessagerieRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
