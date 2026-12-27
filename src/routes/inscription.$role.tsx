@@ -4,7 +4,9 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { AuthLayout, SelectField, TextField } from "@/components/qa/kit";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { AuthLayout, TextField } from "@/components/qa/kit";
 import { signUpWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { SupabaseConfigNotice } from "@/lib/auth/route-guard";
@@ -30,7 +32,7 @@ function Inscription() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [choice, setChoice] = useState("");
+  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
@@ -44,7 +46,7 @@ function Inscription() {
       setError(dict.auth.passwordMismatch);
       return;
     }
-    if (teacher && !choice) {
+    if (teacher && selectedSubjects.length === 0) {
       setError(dict.auth.chooseSubject);
       return;
     }
@@ -56,7 +58,7 @@ function Inscription() {
         password,
         fullName,
         role: teacher ? "teacher" : "student",
-        ...(teacher ? { subject: choice } : {}),
+        ...(teacher ? { subjects: selectedSubjects } : {}),
       });
 
       if (!data.session) {
@@ -128,14 +130,34 @@ function Inscription() {
           onChange={(e) => setEmail(e.target.value)}
         />
         {teacher ? (
-          <SelectField
-            id="subject"
-            label={dict.auth.subjectLabel}
-            value={choice}
-            onValueChange={setChoice}
-            options={SUBJECTS}
-            placeholder={dict.auth.subjectPlaceholder}
-          />
+          <fieldset className="space-y-2 rounded-[10px] border p-3">
+            <legend className="px-1 text-sm font-medium">{dict.auth.subjectLabel}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {SUBJECTS.map((subj) => {
+                const checked = selectedSubjects.includes(subj);
+                return (
+                  <label
+                    key={subj}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted/60"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(next) =>
+                        setSelectedSubjects((prev) =>
+                          next === true
+                            ? prev.includes(subj)
+                              ? prev
+                              : [...prev, subj]
+                            : prev.filter((item) => item !== subj),
+                        )
+                      }
+                    />
+                    <Label className="cursor-pointer font-normal">{subj}</Label>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
         ) : null}
         <TextField
           id="password"

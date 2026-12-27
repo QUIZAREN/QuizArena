@@ -13,17 +13,18 @@ import {
   Save,
   ShieldCheck,
   UserCircle,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Panel, SelectField, StatusBadge, TextField } from "@/components/qa/kit";
+import { Panel, StatusBadge, TextField } from "@/components/qa/kit";
 import { TeacherHero, TeacherStatCard } from "@/components/qa/teacher-fx";
-import { requestPasswordReset, updateOwnProfile } from "@/lib/api/auth";
+import { listTeacherSubjects, requestPasswordReset, updateOwnProfile } from "@/lib/api/auth";
+import { listTeacherClassSubjectAssignments } from "@/lib/api/classes";
 import { listTeacherQuestions } from "@/lib/api/questions";
 import { listTeacherQuizzes } from "@/lib/api/quizzes";
 import { useAuth } from "@/lib/auth/auth-context";
-import { SUBJECTS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { seo } from "@/lib/seo";
 import type { AccountStatus } from "@/lib/supabase/database.types";
@@ -37,7 +38,10 @@ const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
 
 export const Route = createFileRoute("/enseignant/profil")({
   head: () =>
-    seo("Mon profil enseignant", "Consultez et modifiez vos informations personnelles et votre sécurité."),
+    seo(
+      "Mon profil enseignant",
+      "Consultez et modifiez vos informations personnelles et votre sécurité.",
+    ),
   component: ProfilEnseignant,
 });
 
@@ -51,14 +55,24 @@ function getInitials(name: string): string {
 function ProfilEnseignant() {
   const { profile, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState(profile?.full_name ?? "");
-  const [subject, setSubject] = useState<string>(profile?.subject ?? SUBJECTS[0]);
   const [resetSent, setResetSent] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
     setFullName(profile.full_name);
-    if (profile.subject) setSubject(profile.subject);
   }, [profile]);
+
+  const subjectsQuery = useQuery({
+    queryKey: ["teacher", "subjects", profile?.id],
+    queryFn: () => listTeacherSubjects(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const classSubjectsQuery = useQuery({
+    queryKey: ["teacher", "class-subjects", profile?.id],
+    queryFn: () => listTeacherClassSubjectAssignments(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
 
   const quizzesQuery = useQuery({
     queryKey: ["teacher", "quizzes", profile?.id],
@@ -78,7 +92,6 @@ function ProfilEnseignant() {
       if (!fullName.trim()) throw new Error("Le nom complet est obligatoire.");
       return updateOwnProfile(profile.id, {
         full_name: fullName.trim(),
-        subject: subject || null,
       });
     },
     onSuccess: async () => {
@@ -113,10 +126,9 @@ function ProfilEnseignant() {
       })
     : "—";
 
-  const hasChanges =
-    Boolean(profile) &&
-    (fullName.trim() !== (profile?.full_name ?? "") ||
-      subject !== (profile?.subject ?? ""));
+  const hasChanges = Boolean(profile) && fullName.trim() !== (profile?.full_name ?? "");
+  const validatedSubjects = (subjectsQuery.data ?? []).filter((s) => s.status === "approved");
+  const classSubjectAssignments = classSubjectsQuery.data ?? [];
 
   return (
     <>
@@ -180,31 +192,23 @@ function ProfilEnseignant() {
                 <p className="truncate text-sm text-muted-foreground">{profile?.email}</p>
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   <StatusBadge tone="primary">Enseignant</StatusBadge>
-                  <StatusBadge tone={profile?.account_status === "approved" ? "success" : "warning"}>
+                  <StatusBadge
+                    tone={profile?.account_status === "approved" ? "success" : "warning"}
+                  >
                     {statusLabel}
                   </StatusBadge>
                 </div>
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="profile-fullname"
-                label="Nom complet"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ex. : Marie Dupont"
-              />
-              <SelectField
-                id="profile-subject"
-                label="Matière enseignée"
-                value={subject}
-                onValueChange={setSubject}
-                options={SUBJECTS}
-                placeholder="Choisir une matière"
-              />
-            </div>
+            <TextField
+              id="profile-fullname"
+              label="Nom complet"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Ex. : Marie Dupont"
+            />
 
             <div className="space-y-1.5">
               <TextField
@@ -216,7 +220,8 @@ function ProfilEnseignant() {
                 readOnly
               />
               <p className="text-xs text-muted-foreground">
-                L’adresse e-mail de connexion ne peut pas être modifiée directement depuis cette page.
+                L’adresse e-mail de connexion ne peut pas être modifiée directement depuis cette
+                page.
               </p>
             </div>
 
@@ -250,8 +255,37 @@ function ProfilEnseignant() {
               <li className="flex items-start gap-2.5">
                 <BookOpen className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <div>
-                  <p className="text-xs text-muted-foreground">Matière principale</p>
-                  <p className="font-medium">{profile?.subject ?? "Non renseignée"}</p>
+                  <p className="text-xs text-muted-foreground">Matières validées</p>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {validatedSubjects.length > 0 ? (
+                      validatedSubjects.map((s) => (
+                        <StatusBadge key={s.id} tone="success">
+                          {s.subject}
+                        </StatusBadge>
+                      ))
+                    ) : (
+                      <p className="font-medium">{profile?.subject ?? "Aucune matière validée"}</p>
+                    )}
+                  </div>
+                </div>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Users className="mt-0.5 size-4 shrink-0 text-violet-600 dark:text-violet-400" />
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">
+                    Affectations groupes &amp; matières (gérées par l’admin)
+                  </p>
+                  {classSubjectAssignments.length > 0 ? (
+                    <ul className="mt-1 space-y-1">
+                      {classSubjectAssignments.map((a) => (
+                        <li key={a.id} className="text-xs font-medium">
+                          {a.class_name} · <span className="text-primary-text">{a.subject}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Aucune affectation de groupe</p>
+                  )}
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
@@ -285,7 +319,8 @@ function ProfilEnseignant() {
               </Button>
               {resetSent ? (
                 <p className="rounded-[9px] bg-success-soft px-3 py-2 text-xs text-success-text">
-                  Lien envoyé à <strong>{profile?.email}</strong>. Vérifiez votre boîte de réception.
+                  Lien envoyé à <strong>{profile?.email}</strong>. Vérifiez votre boîte de
+                  réception.
                 </p>
               ) : null}
             </div>

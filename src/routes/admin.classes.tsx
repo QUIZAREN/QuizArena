@@ -12,16 +12,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, Panel, SelectField, StatusBadge, TextField } from "@/components/qa/kit";
 import {
   addStudentToClass,
-  assignTeacherToClass,
+  assignTeacherClassSubject,
   createAdminClass,
   deleteClass,
   listAdminClasses,
   listApprovedTeachersForAdmin,
   listStudentsForAdmin,
   removeStudentFromClass,
-  removeTeacherFromClass,
+  removeTeacherClassSubject,
   updateAdminClass,
 } from "@/lib/api/classes";
+import { listTeacherSubjects } from "@/lib/api/auth";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { GRADE_LEVELS, SUBJECTS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { seo } from "@/lib/seo";
@@ -53,6 +61,9 @@ function AdminClassesPage() {
 
   const [teacherQuery, setTeacherQuery] = useState("");
   const [studentQuery, setStudentQuery] = useState("");
+  const [selectedSubjectByTeacher, setSelectedSubjectByTeacher] = useState<Record<string, string>>(
+    {},
+  );
 
   const classesQuery = useQuery({
     queryKey: ["admin", "classes"],
@@ -64,6 +75,11 @@ function AdminClassesPage() {
     queryFn: listApprovedTeachersForAdmin,
   });
 
+  const teacherSubjectsQuery = useQuery({
+    queryKey: ["admin", "teacher-subjects"],
+    queryFn: () => listTeacherSubjects(),
+  });
+
   const studentsQuery = useQuery({
     queryKey: ["admin", "students", studentQuery],
     queryFn: () => listStudentsForAdmin(studentQuery),
@@ -71,7 +87,9 @@ function AdminClassesPage() {
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin", "classes"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin", "teacher-subjects"] });
     void queryClient.invalidateQueries({ queryKey: ["teacher", "classes"] });
+    void queryClient.invalidateQueries({ queryKey: ["teacher", "class-subjects"] });
     void queryClient.invalidateQueries({ queryKey: ["teacher", "timetable"] });
   };
 
@@ -138,20 +156,27 @@ function AdminClassesPage() {
     onError: (err) => toast.error(toFrenchErrorMessage(err)),
   });
 
-  const assignTeacherMutation = useMutation({
-    mutationFn: ({ classId, teacherId }: { classId: string; teacherId: string }) =>
-      assignTeacherToClass(classId, teacherId),
+  const assignTeacherSubjectMutation = useMutation({
+    mutationFn: ({
+      classId,
+      teacherId,
+      subject: subj,
+    }: {
+      classId: string;
+      teacherId: string;
+      subject: string;
+    }) => assignTeacherClassSubject(classId, teacherId, subj),
     onSuccess: () => {
-      toast.success("Enseignant assigné au groupe");
+      toast.success("Affectation enseignant / matière enregistrée");
       invalidate();
     },
     onError: (err) => toast.error(toFrenchErrorMessage(err)),
   });
 
-  const removeTeacherMutation = useMutation({
-    mutationFn: removeTeacherFromClass,
+  const removeTeacherSubjectMutation = useMutation({
+    mutationFn: removeTeacherClassSubject,
     onSuccess: () => {
-      toast.success("Enseignant retiré du groupe");
+      toast.success("Affectation retirée du groupe");
       invalidate();
     },
     onError: (err) => toast.error(toFrenchErrorMessage(err)),
@@ -177,9 +202,17 @@ function AdminClassesPage() {
   });
 
   const approvedTeachers = teachersQuery.data ?? [];
-  const assignedTeacherIds = new Set((activeClass?.teachers ?? []).map((t) => t.teacher_id));
+  const approvedSubjectsByTeacher = new Map<string, string[]>();
+  for (const row of teacherSubjectsQuery.data ?? []) {
+    if (row.status !== "approved") continue;
+    const arr = approvedSubjectsByTeacher.get(row.teacher_id) ?? [];
+    if (!arr.includes(row.subject)) arr.push(row.subject);
+    approvedSubjectsByTeacher.set(row.teacher_id, arr);
+  }
+  const existingPairKeys = new Set(
+    (activeClass?.subjectAssignments ?? []).map((a) => `${a.teacher_id}::${a.subject}`),
+  );
   const candidateTeachers = approvedTeachers.filter((t) => {
-    if (assignedTeacherIds.has(t.id)) return false;
     const q = teacherQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -427,37 +460,40 @@ function AdminClassesPage() {
                 </div>
               )}
 
-              {/* Teacher assignments section */}
+              {/* Teacher <-> Subject <-> Class assignments section */}
               <div className="space-y-3 border-t pt-5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Users className="size-4" /> Enseignants assignés ({activeClass.teachers.length}
-                    )
+                    <Users className="size-4" /> Enseignants &amp; matières assignés (
+                    {activeClass.subjectAssignments.length})
                   </h3>
                 </div>
-                {activeClass.teachers.length === 0 ? (
+                {activeClass.subjectAssignments.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Aucun enseignant assigné à ce groupe. Assignez un ou plusieurs enseignants
-                    ci-dessous.
+                    Aucune affectation enseignant / matière pour ce groupe. Assignez un enseignant
+                    et une matière ci-dessous.
                   </p>
                 ) : (
                   <ul className="divide-y rounded-[9px] border">
-                    {activeClass.teachers.map((t) => (
+                    {activeClass.subjectAssignments.map((a) => (
                       <li
-                        key={t.assignment_id}
+                        key={a.id}
                         className="flex items-center justify-between gap-3 px-4 py-2.5"
                       >
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{t.full_name}</p>
+                          <p className="flex flex-wrap items-center gap-1.5 truncate font-medium">
+                            <span>{a.teacher_name}</span>
+                            <StatusBadge tone="primary">{a.subject}</StatusBadge>
+                          </p>
                           <p className="truncate text-xs text-muted-foreground">
-                            {t.email} · {t.subject ?? "Matière non précisée"}
+                            {a.teacher_email}
                           </p>
                         </div>
                         <Button
                           variant="ghost"
                           size="sm"
-                          disabled={removeTeacherMutation.isPending}
-                          onClick={() => removeTeacherMutation.mutate(t.assignment_id)}
+                          disabled={removeTeacherSubjectMutation.isPending}
+                          onClick={() => removeTeacherSubjectMutation.mutate(a.id)}
                         >
                           <UserMinus className="size-4" /> Retirer
                         </Button>
@@ -472,30 +508,73 @@ function AdminClassesPage() {
                     value={teacherQuery}
                     onChange={(e) => setTeacherQuery(e.target.value)}
                   />
-                  <ul className="mt-2 max-h-48 divide-y overflow-y-auto rounded-[9px] border">
-                    {candidateTeachers.map((t) => (
-                      <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{t.full_name}</p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {t.email} · {t.subject ?? "—"}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={assignTeacherMutation.isPending}
-                          onClick={() =>
-                            assignTeacherMutation.mutate({
-                              classId: activeClass.id,
-                              teacherId: t.id,
-                            })
-                          }
+                  <ul className="mt-2 max-h-56 divide-y overflow-y-auto rounded-[9px] border">
+                    {candidateTeachers.map((t) => {
+                      const tSubjects = approvedSubjectsByTeacher.get(t.id) ?? [];
+                      const subjectPool = tSubjects.length > 0 ? tSubjects : [...SUBJECTS];
+                      const availableForClass = subjectPool.filter(
+                        (s) => !existingPairKeys.has(`${t.id}::${s}`),
+                      );
+                      const chosenSubject =
+                        selectedSubjectByTeacher[t.id] &&
+                        availableForClass.includes(selectedSubjectByTeacher[t.id]!)
+                          ? selectedSubjectByTeacher[t.id]!
+                          : (availableForClass[0] ?? "");
+                      return (
+                        <li
+                          key={t.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
                         >
-                          <UserPlus /> Assigner
-                        </Button>
-                      </li>
-                    ))}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">{t.full_name}</p>
+                            <p className="truncate text-xs text-muted-foreground">{t.email}</p>
+                          </div>
+                          {availableForClass.length > 0 ? (
+                            <div className="flex items-center gap-2">
+                              <Select
+                                value={chosenSubject}
+                                onValueChange={(val) =>
+                                  setSelectedSubjectByTeacher((prev) => ({
+                                    ...prev,
+                                    [t.id]: val,
+                                  }))
+                                }
+                              >
+                                <SelectTrigger className="h-8 w-44 text-xs">
+                                  <SelectValue placeholder="Matière" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {availableForClass.map((s) => (
+                                    <SelectItem key={s} value={s}>
+                                      {s}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={!chosenSubject || assignTeacherSubjectMutation.isPending}
+                                onClick={() =>
+                                  chosenSubject &&
+                                  assignTeacherSubjectMutation.mutate({
+                                    classId: activeClass.id,
+                                    teacherId: t.id,
+                                    subject: chosenSubject,
+                                  })
+                                }
+                              >
+                                <UserPlus /> Assigner
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              Déjà assigné sur ses matières
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
                     {candidateTeachers.length === 0 ? (
                       <li className="px-4 py-4 text-center text-sm text-muted-foreground">
                         Aucun autre enseignant approuvé disponible.

@@ -20,7 +20,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Panel, SelectField, Stepper, TextField } from "@/components/qa/kit";
 import { getGroupTheme, TeacherHero } from "@/components/qa/teacher-fx";
-import { listTeacherClasses } from "@/lib/api/classes";
+import { listTeacherSubjects } from "@/lib/api/auth";
+import { listTeacherClasses, listTeacherClassSubjectAssignments } from "@/lib/api/classes";
 import {
   DjangoApiError,
   djangoTeacherApi,
@@ -132,6 +133,50 @@ function NouveauQuiz() {
     enabled: Boolean(profile?.id),
   });
 
+  const teacherSubjectsQuery = useQuery({
+    queryKey: ["teacher", "subjects", profile?.id],
+    queryFn: () => listTeacherSubjects(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const teacherClassSubjectsQuery = useQuery({
+    queryKey: ["teacher", "class-subjects", profile?.id],
+    queryFn: () => listTeacherClassSubjectAssignments(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const approvedSubjects = useMemo(() => {
+    const fromTable = (teacherSubjectsQuery.data ?? [])
+      .filter((s) => s.status === "approved")
+      .map((s) => s.subject);
+    if (fromTable.length > 0) return fromTable;
+    return profile?.subject ? [profile.subject] : [...SUBJECTS];
+  }, [teacherSubjectsQuery.data, profile?.subject]);
+
+  const selectableSubjects = useMemo(
+    () => (assessmentType === "revision" ? [...SUBJECTS] : approvedSubjects),
+    [assessmentType, approvedSubjects],
+  );
+
+  useEffect(() => {
+    if (
+      assessmentType !== "revision" &&
+      selectableSubjects.length > 0 &&
+      !selectableSubjects.includes(subject)
+    ) {
+      setSubject(selectableSubjects[0]!);
+    }
+  }, [assessmentType, selectableSubjects, subject]);
+
+  const assignedClassIdsForSubject = useMemo(() => {
+    const rows = teacherClassSubjectsQuery.data ?? [];
+    if (rows.length === 0) return null;
+    const norm = subject.trim().toLowerCase();
+    return new Set(
+      rows.filter((r) => r.subject.trim().toLowerCase() === norm).map((r) => r.class_id),
+    );
+  }, [teacherClassSubjectsQuery.data, subject]);
+
   const existingQuery = useQuery({
     queryKey: ["teacher", "quiz", quizId],
     queryFn: () => getTeacherQuizDetail(quizId!),
@@ -147,14 +192,21 @@ function NouveauQuiz() {
 
   const groupOptions = useMemo<GroupOption[]>(
     () =>
-      (classesQuery.data ?? []).map((c) => ({
-        key: c.id,
-        name: c.name,
-        count: c.members.length,
-        classId: c.id,
-        djangoId: djangoGroups.find((g) => nameKey(g.name) === nameKey(c.name))?.id,
-      })),
-    [djangoGroups, classesQuery.data],
+      (classesQuery.data ?? [])
+        .filter(
+          (c) =>
+            assessmentType === "revision" ||
+            !assignedClassIdsForSubject ||
+            assignedClassIdsForSubject.has(c.id),
+        )
+        .map((c) => ({
+          key: c.id,
+          name: c.name,
+          count: c.members.length,
+          classId: c.id,
+          djangoId: djangoGroups.find((g) => nameKey(g.name) === nameKey(c.name))?.id,
+        })),
+    [djangoGroups, classesQuery.data, assessmentType, assignedClassIdsForSubject],
   );
 
   const selected = groupOptions.filter((g) => groupKeys.includes(g.key));
@@ -424,8 +476,11 @@ function NouveauQuiz() {
               id="matiere"
               label="Matière"
               value={subject}
-              onValueChange={setSubject}
-              options={SUBJECTS}
+              onValueChange={(nextSubject) => {
+                setSubject(nextSubject);
+                setGroupKeys([]);
+              }}
+              options={selectableSubjects}
             />
 
             {assessmentType === "revision" ? (

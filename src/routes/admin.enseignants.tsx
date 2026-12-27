@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,25 @@ import {
   tdCls,
   thCls,
 } from "@/components/qa/kit";
-import { listTeacherAccounts, reviewTeacherAccount } from "@/lib/api/auth";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  listTeacherAccounts,
+  listTeacherSubjects,
+  removeTeacherSubject,
+  reviewTeacherAccount,
+  upsertTeacherSubjectStatus,
+} from "@/lib/api/auth";
+import { useAuth } from "@/lib/auth/auth-context";
+import { SUBJECTS } from "@/lib/domain/assessment";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
-import type { AccountStatus } from "@/lib/supabase/database.types";
+import type { AccountStatus, TeacherSubjectRow } from "@/lib/supabase/database.types";
 
 export const Route = createFileRoute("/admin/enseignants")({
   head: () => seo("Teacher Approval", "Approve, reject, or suspend teacher accounts."),
@@ -29,12 +44,45 @@ type FilterKey = (typeof FILTER_KEYS)[number];
 
 function AdminEnseignants() {
   const queryClient = useQueryClient();
+  const { profile: adminProfile } = useAuth();
   const { dict, format, formatDateTime, formatStatus, formatError } = useI18n();
   const [filter, setFilter] = useState<FilterKey>("pending");
+  const [addSubjectFor, setAddSubjectFor] = useState<Record<string, string>>({});
 
   const teachersQuery = useQuery({
     queryKey: ["admin", "teachers"],
     queryFn: listTeacherAccounts,
+  });
+
+  const subjectsQuery = useQuery({
+    queryKey: ["admin", "teacher-subjects"],
+    queryFn: () => listTeacherSubjects(),
+  });
+
+  const subjectMutation = useMutation({
+    mutationFn: async ({
+      teacherId,
+      subject,
+      status,
+    }: {
+      teacherId: string;
+      subject: string;
+      status: "approved" | "rejected";
+    }) => upsertTeacherSubjectStatus(teacherId, subject, status, adminProfile?.id),
+    onSuccess: () => {
+      toast.success("Matière mise à jour");
+      void queryClient.invalidateQueries({ queryKey: ["admin", "teacher-subjects"] });
+    },
+    onError: (err) => toast.error(formatError(err)),
+  });
+
+  const deleteSubjectMutation = useMutation({
+    mutationFn: removeTeacherSubject,
+    onSuccess: () => {
+      toast.success("Matière retirée");
+      void queryClient.invalidateQueries({ queryKey: ["admin", "teacher-subjects"] });
+    },
+    onError: (err) => toast.error(formatError(err)),
   });
 
   const reviewMutation = useMutation({
@@ -48,6 +96,7 @@ function AdminEnseignants() {
         }),
       );
       void queryClient.invalidateQueries({ queryKey: ["admin", "teachers"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "teacher-subjects"] });
     },
     onError: (err) => toast.error(formatError(err)),
   });
@@ -60,6 +109,13 @@ function AdminEnseignants() {
     suspended: dict.statuses.suspended,
   };
   const labelToKey = new Map<string, FilterKey>(FILTER_KEYS.map((k) => [filterLabels[k], k]));
+
+  const subjectsByTeacher = new Map<string, TeacherSubjectRow[]>();
+  for (const row of subjectsQuery.data ?? []) {
+    const list = subjectsByTeacher.get(row.teacher_id) ?? [];
+    list.push(row);
+    subjectsByTeacher.set(row.teacher_id, list);
+  }
 
   const rows = (teachersQuery.data ?? []).filter(
     (t) => filter === "all" || t.account_status === filter,
@@ -109,7 +165,98 @@ function AdminEnseignants() {
                   <span className="block font-medium">{t.full_name}</span>
                   <span className="block text-sm text-muted-foreground">{t.email}</span>
                 </td>
-                <td className={tdCls}>{t.subject ?? "—"}</td>
+                <td className={tdCls}>
+                  {(() => {
+                    const list = subjectsByTeacher.get(t.id) ?? [];
+                    const existingNames = new Set(list.map((s) => s.subject));
+                    const available = SUBJECTS.filter((s) => !existingNames.has(s));
+                    const picked = addSubjectFor[t.id] ?? available[0] ?? "";
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {list.length > 0 ? (
+                            list.map((s) => (
+                              <span
+                                key={s.id}
+                                className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-0.5 text-xs"
+                              >
+                                <span className="font-medium">{s.subject}</span>
+                                <StatusBadge tone={statusTone(s.status)}>
+                                  {formatStatus(s.status)}
+                                </StatusBadge>
+                                {s.status !== "approved" ? (
+                                  <button
+                                    type="button"
+                                    title="Valider cette matière"
+                                    onClick={() =>
+                                      subjectMutation.mutate({
+                                        teacherId: t.id,
+                                        subject: s.subject,
+                                        status: "approved",
+                                      })
+                                    }
+                                    className="cursor-pointer rounded p-0.5 text-success-text hover:bg-success-soft"
+                                  >
+                                    <Check className="size-3" />
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  title="Retirer cette matière"
+                                  onClick={() => deleteSubjectMutation.mutate(s.id)}
+                                  className="cursor-pointer rounded p-0.5 text-muted-foreground hover:bg-danger-soft hover:text-danger-text"
+                                >
+                                  <X className="size-3" />
+                                </button>
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-sm text-muted-foreground">
+                              {t.subject ?? "—"}
+                            </span>
+                          )}
+                        </div>
+                        {available.length > 0 ? (
+                          <div className="flex items-center gap-1.5">
+                            <Select
+                              value={picked}
+                              onValueChange={(val) =>
+                                setAddSubjectFor((prev) => ({ ...prev, [t.id]: val }))
+                              }
+                            >
+                              <SelectTrigger className="h-7 w-44 text-xs">
+                                <SelectValue placeholder="Ajouter matière" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {available.map((subj) => (
+                                  <SelectItem key={subj} value={subj}>
+                                    {subj}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs"
+                              disabled={!picked || subjectMutation.isPending}
+                              onClick={() =>
+                                picked &&
+                                subjectMutation.mutate({
+                                  teacherId: t.id,
+                                  subject: picked,
+                                  status: "approved",
+                                })
+                              }
+                            >
+                              <Plus className="size-3" /> Ajouter
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
+                </td>
                 <td className={tdCls}>
                   <StatusBadge tone={statusTone(t.account_status)}>
                     {formatStatus(t.account_status)}

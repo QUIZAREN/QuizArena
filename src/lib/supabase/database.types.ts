@@ -51,6 +51,27 @@ export type ClassTeacherRow = {
   assigned_at: string;
 };
 
+export type TeacherSubjectStatus = "pending" | "approved" | "rejected";
+
+export type TeacherSubjectRow = {
+  id: string;
+  teacher_id: string;
+  subject: string;
+  status: TeacherSubjectStatus;
+  approved_by: string | null;
+  approved_at: string | null;
+  created_at: string;
+};
+
+export type TeacherClassSubjectRow = {
+  id: string;
+  teacher_id: string;
+  class_id: string;
+  subject: string;
+  assigned_by: string | null;
+  assigned_at: string;
+};
+
 export type ClassMemberRow = {
   id: string;
   class_id: string;
@@ -222,6 +243,18 @@ export type Database = {
         ClassTeacherRow,
         Pick<ClassTeacherRow, "class_id" | "teacher_id"> &
           Partial<Pick<ClassTeacherRow, "id" | "assigned_at">>
+      >;
+      teacher_subjects: TableDef<
+        TeacherSubjectRow,
+        Pick<TeacherSubjectRow, "teacher_id" | "subject"> &
+          Partial<
+            Pick<TeacherSubjectRow, "id" | "status" | "approved_by" | "approved_at" | "created_at">
+          >
+      >;
+      teacher_class_subjects: TableDef<
+        TeacherClassSubjectRow,
+        Pick<TeacherClassSubjectRow, "teacher_id" | "class_id" | "subject"> &
+          Partial<Pick<TeacherClassSubjectRow, "id" | "assigned_by" | "assigned_at">>
       >;
       class_members: TableDef<
         ClassMemberRow,

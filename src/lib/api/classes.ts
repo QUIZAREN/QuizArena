@@ -24,8 +24,21 @@ export interface ClassWithMembers extends ClassRow {
   members: ClassMemberSummary[];
 }
 
+export interface ClassTeacherSubjectAssignment {
+  id: string;
+  class_id: string;
+  class_name: string;
+  grade_level: string | null;
+  teacher_id: string;
+  teacher_name: string;
+  teacher_email: string;
+  subject: string;
+  assigned_at: string;
+}
+
 export interface AdminClassDetail extends ClassWithMembers {
   teachers: ClassTeacherSummary[];
+  subjectAssignments: ClassTeacherSubjectAssignment[];
 }
 
 export interface StudentSummaryOption {
@@ -117,13 +130,19 @@ export async function listAdminClasses(): Promise<AdminClassDetail[]> {
   const withMembers = await hydrateClassesWithMembers(classList);
   const classIds = classList.map((c) => c.id);
 
-  const { data: teacherLinks, error: tlErr } = await supabase
-    .from("class_teachers")
-    .select("*")
-    .in("class_id", classIds);
-  if (tlErr) throw tlErr;
+  const [teacherLinksRes, subjectLinksRes] = await Promise.all([
+    supabase.from("class_teachers").select("*").in("class_id", classIds),
+    supabase.from("teacher_class_subjects").select("*").in("class_id", classIds),
+  ]);
+  if (teacherLinksRes.error) throw teacherLinksRes.error;
+  if (subjectLinksRes.error) throw subjectLinksRes.error;
 
-  const teacherIds = Array.from(new Set((teacherLinks ?? []).map((t) => t.teacher_id)));
+  const teacherLinks = teacherLinksRes.data ?? [];
+  const subjectLinks = subjectLinksRes.data ?? [];
+
+  const teacherIds = Array.from(
+    new Set([...teacherLinks.map((t) => t.teacher_id), ...subjectLinks.map((s) => s.teacher_id)]),
+  );
   const teacherMap = new Map<string, TeacherSummaryOption>();
 
   if (teacherIds.length > 0) {
@@ -137,7 +156,7 @@ export async function listAdminClasses(): Promise<AdminClassDetail[]> {
 
   return withMembers.map((cls) => ({
     ...cls,
-    teachers: (teacherLinks ?? [])
+    teachers: teacherLinks
       .filter((t) => t.class_id === cls.id)
       .map((t) => {
         const tp = teacherMap.get(t.teacher_id);
@@ -152,6 +171,27 @@ export async function listAdminClasses(): Promise<AdminClassDetail[]> {
         };
       })
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "fr")),
+    subjectAssignments: subjectLinks
+      .filter((s) => s.class_id === cls.id)
+      .map((s) => {
+        const tp = teacherMap.get(s.teacher_id);
+        return {
+          id: s.id,
+          class_id: s.class_id,
+          class_name: cls.name,
+          grade_level: cls.grade_level,
+          teacher_id: s.teacher_id,
+          teacher_name: tp?.full_name ?? "Enseignant",
+          teacher_email: tp?.email ?? "",
+          subject: s.subject,
+          assigned_at: s.assigned_at,
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.teacher_name.localeCompare(b.teacher_name, "fr") ||
+          a.subject.localeCompare(b.subject, "fr"),
+      ),
   }));
 }
 
@@ -232,6 +272,62 @@ export async function assignTeacherToClass(classId: string, teacherId: string): 
 export async function removeTeacherFromClass(assignmentId: string): Promise<void> {
   const supabase = getSupabaseClient();
   const { error } = await supabase.from("class_teachers").delete().eq("id", assignmentId);
+  if (error) throw error;
+}
+
+export async function listTeacherClassSubjectAssignments(
+  teacherId: string,
+): Promise<ClassTeacherSubjectAssignment[]> {
+  const supabase = getSupabaseClient();
+  const { data: links, error } = await supabase
+    .from("teacher_class_subjects")
+    .select("*")
+    .eq("teacher_id", teacherId)
+    .order("subject", { ascending: true });
+  if (error) throw error;
+
+  const list = links ?? [];
+  if (list.length === 0) return [];
+
+  const classIds = Array.from(new Set(list.map((l) => l.class_id)));
+  const { data: classes, error: cErr } = await supabase
+    .from("classes")
+    .select("id, name, grade_level")
+    .in("id", classIds);
+  if (cErr) throw cErr;
+
+  const classMap = new Map((classes ?? []).map((c) => [c.id, c]));
+  return list.map((l) => {
+    const cls = classMap.get(l.class_id);
+    return {
+      id: l.id,
+      class_id: l.class_id,
+      class_name: cls?.name ?? "Groupe",
+      grade_level: cls?.grade_level ?? null,
+      teacher_id: l.teacher_id,
+      teacher_name: "",
+      teacher_email: "",
+      subject: l.subject,
+      assigned_at: l.assigned_at,
+    };
+  });
+}
+
+export async function assignTeacherClassSubject(
+  classId: string,
+  teacherId: string,
+  subject: string,
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase
+    .from("teacher_class_subjects")
+    .insert({ class_id: classId, teacher_id: teacherId, subject: subject.trim() });
+  if (error) throw error;
+}
+
+export async function removeTeacherClassSubject(assignmentId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.from("teacher_class_subjects").delete().eq("id", assignmentId);
   if (error) throw error;
 }
 
