@@ -70,7 +70,7 @@ const shortcuts = [
   {
     to: "/enseignant/pdf",
     label: "Générer depuis un PDF",
-    hint: "Brouillons à relire & étude NotebookLM",
+    hint: "crée des questions à partir d’un document PDF",
     icon: FileText,
     accent: "rose",
   },

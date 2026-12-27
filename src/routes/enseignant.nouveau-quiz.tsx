@@ -28,10 +28,10 @@ import {
   getSyncedDjangoQuizId,
   setSyncedDjangoQuizId,
   toWallClockIso,
-  type DjangoAvailabilityResult,
   type DjangoGroup,
 } from "@/lib/api/django-teacher";
 import { getTeacherQuizDetail, publishQuiz, saveQuizDraft } from "@/lib/api/quizzes";
+import { listClassesTimetable } from "@/lib/api/timetable";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
   ASSESSMENT_TYPE_DESCRIPTIONS,
@@ -39,6 +39,7 @@ import {
   SUBJECTS,
   toDatetimeLocalValue,
 } from "@/lib/domain/assessment";
+import { checkGroupAvailability, suggestFreeTimes } from "@/lib/domain/availability";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { searchText } from "@/lib/search";
 import { seo } from "@/lib/seo";
@@ -119,8 +120,6 @@ function NouveauQuiz() {
   const [testStart, setTestStart] = useState("");
   const [testDuration, setTestDuration] = useState("25");
   const [djangoGroups, setDjangoGroups] = useState<DjangoGroup[]>([]);
-  const [availability, setAvailability] = useState<DjangoAvailabilityResult[]>([]);
-  const [checking, setChecking] = useState(false);
   const [points, setPoints] = useState("2");
   const [passingScore, setPassingScore] = useState("50");
   const [showCorrection, setShowCorrection] = useState(true);
@@ -211,50 +210,10 @@ function NouveauQuiz() {
 
   const selected = groupOptions.filter((g) => groupKeys.includes(g.key));
   const classIds = selected.map((g) => g.classId);
-  const withoutTimetable = selected.filter((g) => !g.djangoId);
   const djangoIds = selected.flatMap((g) => (g.djangoId ? [g.djangoId] : []));
-  const djangoIdsKey = djangoIds.join(",");
 
   const syncedId = (groupId: number) =>
     quizId ? getSyncedDjangoQuizId(`${quizId}:${groupId}`) || undefined : undefined;
-
-  const checkGroup = (groupId: number) => {
-    const [date = "", time = ""] = testStart.split("T");
-    const hasPerGroup = djangoGroups.some((g) => syncedId(g.id));
-    const exclude =
-      syncedId(groupId) ?? (quizId && !hasPerGroup ? getSyncedDjangoQuizId(quizId) : undefined);
-    return djangoTeacherApi.checkAvailability({
-      group_id: groupId,
-      date,
-      start_time: time.slice(0, 5),
-      duration_minutes: Math.max(5, Number(testDuration) || 25),
-      ...(exclude ? { exclude_quiz_id: exclude } : {}),
-    });
-  };
-
-  useEffect(() => {
-    setAvailability([]);
-    if (assessmentType !== "test" || !testStart || !djangoIdsKey) {
-      setChecking(false);
-      return;
-    }
-    let cancelled = false;
-    setChecking(true);
-    const timer = setTimeout(() => {
-      Promise.all(djangoIdsKey.split(",").map((id) => checkGroup(Number(id))))
-        .then((res) => {
-          if (!cancelled) setAvailability(res);
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          if (!cancelled) setChecking(false);
-        });
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [assessmentType, testStart, testDuration, djangoIdsKey, quizId]);
 
   useEffect(() => {
     if (!quizId || !existingQuery.data || !classesQuery.data || hydrated) return;
@@ -276,6 +235,43 @@ function NouveauQuiz() {
     setShowCorrection(quiz.show_correction);
     setHydrated(true);
   }, [quizId, existingQuery.data, classesQuery.data, hydrated]);
+
+  // Disponibilité vérifiée dans les emplois du temps Supabase
+  const timetableQuery = useQuery({
+    queryKey: ["teacher", "timetable", profile?.id, classIds],
+    queryFn: () => listClassesTimetable(classIds),
+    enabled: assessmentType === "test" && classIds.length > 0,
+    refetchOnMount: "always",
+  });
+
+  const checking =
+    assessmentType === "test" && Boolean(testStart) && timetableQuery.isFetching;
+  const checkFailed = assessmentType === "test" && timetableQuery.isError;
+  const duration = Math.max(5, Number(testDuration) || 25);
+  const schedules = timetableQuery.data;
+  const availability =
+    assessmentType === "test" && testStart && schedules
+      ? selected.map((g) =>
+          checkGroupAvailability(
+            { id: g.classId, name: g.name },
+            schedules[g.classId],
+            testStart,
+            duration,
+            quizId,
+          ),
+        )
+      : [];
+  const busy = availability.filter((a) => !a.available);
+  const freeTimes =
+    busy.length > 0 && schedules
+      ? suggestFreeTimes(
+          selected.map((g) => ({ id: g.classId, name: g.name })),
+          schedules,
+          testStart,
+          duration,
+          quizId,
+        )
+      : [];
 
   const fail = (message: string, at?: number) => {
     setError(message);
@@ -300,9 +296,9 @@ function NouveauQuiz() {
 
     if (!localToIso(testStart)) return fail("Renseignez la date et l’heure du test.", 1);
     if (checking) return fail("Vérification de la disponibilité en cours, réessayez.");
-    const occupied = availability.filter((a) => !a.available);
-    if (occupied.length > 0) {
-      return fail(`Groupe occupé : ${occupied.map((a) => a.group.name).join(", ")}.`, 1);
+    if (checkFailed) return fail("Impossible de vérifier la disponibilité.", 1);
+    if (busy.length > 0) {
+      return fail(`Groupe occupé : ${busy.map((a) => a.group.name).join(", ")}.`, 1);
     }
     return true;
   };
@@ -311,13 +307,6 @@ function NouveauQuiz() {
     const synced: { groupId: number; id: number }[] = [];
     if (assessmentType !== "test" || !testStart || djangoIds.length === 0) return synced;
     try {
-      const results = await Promise.all(djangoIds.map(checkGroup));
-      const occupied = results.filter((a) => !a.available);
-      if (occupied.length > 0) {
-        setAvailability(results);
-        setStep(1);
-        throw new Error(`Groupe occupé : ${occupied.map((a) => a.group.name).join(", ")}.`);
-      }
       const hasPerGroup = djangoGroups.some((g) => syncedId(g.id));
       const legacy = quizId && !hasPerGroup ? getSyncedDjangoQuizId(quizId) : undefined;
 
@@ -354,8 +343,8 @@ function NouveauQuiz() {
         }
       }
     } catch (err) {
-      // Django hors ligne (statut 0) : la sauvegarde Supabase continue
-      if (!(err instanceof DjangoApiError && err.status === 0)) throw err;
+      // Django hors ligne (0) ou conflit dans son ancien planning (409) : Supabase fait foi
+      if (!(err instanceof DjangoApiError && (err.status === 0 || err.status === 409))) throw err;
     }
     return synced;
   };
@@ -423,8 +412,6 @@ function NouveauQuiz() {
     );
   }
 
-  const busy = availability.filter((a) => !a.available);
-
   const stepBlocker = (): string | null => {
     if (step === 0) {
       if (!title.trim()) return "Renseignez un titre pour continuer.";
@@ -442,6 +429,7 @@ function NouveauQuiz() {
     if (step === 1 && assessmentType === "test") {
       if (!testStart) return "Choisissez la date et l’heure du test.";
       if (checking) return "Vérification de la disponibilité en cours…";
+      if (checkFailed) return "Impossible de vérifier la disponibilité. Rechargez la page.";
       if (busy.length > 0) return "Choisissez un horaire libre pour tous les groupes.";
     }
     return null;
@@ -561,12 +549,6 @@ function NouveauQuiz() {
               ) : null}
             </fieldset>
             )}
-            {assessmentType === "test" && withoutTimetable.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Disponibilité non vérifiée (aucun emploi du temps) :{" "}
-                {withoutTimetable.map((g) => g.name).join(", ")}.
-              </p>
-            ) : null}
           </div>
         ) : null}
 
@@ -665,11 +647,7 @@ function NouveauQuiz() {
                   />
                 </div>
 
-                {djangoIds.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Aucun emploi du temps à vérifier pour les groupes choisis.
-                  </p>
-                ) : checking ? (
+                {checking ? (
                   <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Clock className="size-4 animate-spin" /> Vérification de l’emploi du temps…
                   </p>
@@ -677,7 +655,7 @@ function NouveauQuiz() {
                   <ul role="status" className="space-y-2">
                     {availability.map((a) => (
                       <li
-                        key={a.group.name}
+                        key={a.group.id}
                         className={cn(
                           "flex items-start gap-2.5 rounded-[12px] border p-3 text-sm",
                           a.available
@@ -707,21 +685,21 @@ function NouveauQuiz() {
                   </ul>
                 )}
 
-                {busy[0] && busy[0].suggested_slots.length > 0 ? (
+                {freeTimes.length > 0 ? (
                   <div>
                     <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-                      <CalendarCheck className="size-4" /> Horaires libres pour {busy[0].group.name}
+                      <CalendarCheck className="size-4" /> Horaires libres pour tous les groupes
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {busy[0].suggested_slots.map((slot) => (
+                      {freeTimes.map((value) => (
                         <Button
-                          key={`${slot.date}-${slot.start_time}`}
+                          key={value}
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => setTestStart(`${slot.date}T${slot.start_time}`)}
+                          onClick={() => setTestStart(value)}
                         >
-                          {slot.day_label} {slot.start_time}–{slot.end_time}
+                          {value.slice(11)}
                         </Button>
                       ))}
                     </div>

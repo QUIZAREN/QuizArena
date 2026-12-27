@@ -27,6 +27,9 @@ class PdfGenerateView(APIView):
         subject = str(request.data.get("subject", "Mathématiques"))
         target_count = int(request.data.get("target_count", 4))
         teacher_id = str(request.data.get("teacher_id", "demo-teacher"))
+        difficulty = str(request.data.get("difficulty", "moyen")).strip().lower()
+        if difficulty not in ("facile", "moyen", "difficile"):
+            difficulty = "moyen"
 
         if uploaded:
             file_bytes = uploaded.read()
@@ -42,6 +45,7 @@ class PdfGenerateView(APIView):
             subject=subject,
             target_count=target_count,
             teacher_id=teacher_id,
+            difficulty=difficulty,
         )
         return Response({"draft": PdfDraftSerializer(draft).data}, status=status.HTTP_201_CREATED)
 
@@ -80,3 +84,4 @@ class PdfDraftImportView(APIView):
             draft_id, quiz_id=int(quiz_id) if quiz_id else None
         )
         return Response(result, status=status.HTTP_201_CREATED)
+    

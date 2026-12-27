@@ -275,7 +275,11 @@ export async function saveQuizDraft(input: SaveQuizInput): Promise<QuizRow> {
     p_class_ids: isRevision ? [] : Array.from(new Set(input.classIds)),
     p_student_ids: isRevision ? [] : Array.from(new Set(input.studentIds)),
   });
-  if (assignErr) throw assignErr;
+  if (assignErr) {
+    // Ne pas laisser de brouillon orphelin si l’attribution est refusée
+    if (!input.quizId) await supabase.from("quizzes").delete().eq("id", quiz.id);
+    throw assignErr;
+  }
 
   return quiz;
 }
