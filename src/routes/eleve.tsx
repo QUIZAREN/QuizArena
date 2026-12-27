@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { BarChart3, CalendarDays, FileText, Home, ListChecks } from "lucide-react";
+import { BarChart3, CalendarDays, FileText, Home, ListChecks, MessageSquare } from "lucide-react";
 
 import { SpaceShell, type NavGroup } from "@/components/qa/shell";
 import { RequireRole } from "@/lib/auth/route-guard";
@@ -18,6 +18,7 @@ function StudentLayout() {
         { to: "/eleve/pdf", label: dict.nav.student.pdf, icon: FileText },
         { to: "/eleve/plan", label: dict.nav.student.plan, icon: CalendarDays },
         { to: "/eleve/performances", label: dict.nav.student.performances, icon: BarChart3 },
+        { to: "/eleve/messagerie", label: "Messagerie", icon: MessageSquare },
       ],
     },
   ];

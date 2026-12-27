@@ -72,6 +72,45 @@ export type TeacherClassSubjectRow = {
   assigned_at: string;
 };
 
+export type ConversationCategory =
+  | "Matière"
+  | "Affectation"
+  | "Changement de groupe"
+  | "Problème technique"
+  | "Réclamation"
+  | "Autre";
+
+export type ConversationStatus = "open" | "pending" | "resolved" | "closed";
+
+export type ConversationRow = {
+  id: string;
+  creator_id: string;
+  creator_role: UserRole;
+  subject: string;
+  category: ConversationCategory;
+  status: ConversationStatus;
+  metadata: Record<string, unknown>;
+  last_message_at: string;
+  last_message_preview: string;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MessageRow = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  sender_role: UserRole;
+  body: string;
+  action_type: string | null;
+  action_payload: Record<string, unknown> | null;
+  is_read_by_admin: boolean;
+  is_read_by_creator: boolean;
+  created_at: string;
+};
+
 export type ClassMemberRow = {
   id: string;
   class_id: string;
@@ -256,6 +295,39 @@ export type Database = {
         Pick<TeacherClassSubjectRow, "teacher_id" | "class_id" | "subject"> &
           Partial<Pick<TeacherClassSubjectRow, "id" | "assigned_by" | "assigned_at">>
       >;
+      conversations: TableDef<
+        ConversationRow,
+        Pick<ConversationRow, "creator_id" | "creator_role" | "subject" | "category"> &
+          Partial<
+            Pick<
+              ConversationRow,
+              | "id"
+              | "status"
+              | "metadata"
+              | "last_message_at"
+              | "last_message_preview"
+              | "resolved_by"
+              | "resolved_at"
+              | "created_at"
+              | "updated_at"
+            >
+          >
+      >;
+      messages: TableDef<
+        MessageRow,
+        Pick<MessageRow, "conversation_id" | "sender_id" | "sender_role" | "body"> &
+          Partial<
+            Pick<
+              MessageRow,
+              | "id"
+              | "action_type"
+              | "action_payload"
+              | "is_read_by_admin"
+              | "is_read_by_creator"
+              | "created_at"
+            >
+          >
+      >;
       class_members: TableDef<
         ClassMemberRow,
         Pick<ClassMemberRow, "class_id" | "student_id"> &
@@ -371,6 +443,18 @@ export type Database = {
       check_and_save_quiz_assignments: {
         Args: { p_quiz_id: string; p_class_ids: string[]; p_student_ids: string[] };
         Returns: undefined;
+      };
+      mark_conversation_read: {
+        Args: { p_conversation_id: string };
+        Returns: undefined;
+      };
+      admin_execute_conversation_action: {
+        Args: {
+          p_conversation_id: string;
+          p_action_type: string;
+          p_payload?: Record<string, unknown>;
+        };
+        Returns: ConversationRow;
       };
     };
     Enums: {

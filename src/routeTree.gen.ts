@@ -17,9 +17,11 @@ import { Route as EnseignantRouteImport } from './routes/enseignant'
 import { Route as PasserLeQuizRouteImport } from './routes/passer-le-quiz'
 import { Route as AdminClassesRouteImport } from './routes/admin.classes'
 import { Route as AdminEnseignantsRouteImport } from './routes/admin.enseignants'
+import { Route as AdminMessagerieRouteImport } from './routes/admin.messagerie'
 import { Route as ConnexionRoleRouteImport } from './routes/connexion.$role'
 import { Route as EleveIndexRouteImport } from './routes/eleve.index'
 import { Route as EleveConsignesRouteImport } from './routes/eleve.consignes'
+import { Route as EleveMessagerieRouteImport } from './routes/eleve.messagerie'
 import { Route as ElevePdfRouteImport } from './routes/eleve.pdf'
 import { Route as ElevePerformancesRouteImport } from './routes/eleve.performances'
 import { Route as ElevePlanRouteImport } from './routes/eleve.plan'
@@ -33,6 +35,7 @@ import { Route as EnseignantEmploiDuTempsRouteImport } from './routes/enseignant
 import { Route as EnseignantExportRouteImport } from './routes/enseignant.export'
 import { Route as EnseignantFicheEleveRouteImport } from './routes/enseignant.fiche-eleve'
 import { Route as EnseignantImporterRouteImport } from './routes/enseignant.importer'
+import { Route as EnseignantMessagerieRouteImport } from './routes/enseignant.messagerie'
 import { Route as EnseignantNouveauQuizRouteImport } from './routes/enseignant.nouveau-quiz'
 import { Route as EnseignantPdfRouteImport } from './routes/enseignant.pdf'
 import { Route as EnseignantProfilRouteImport } from './routes/enseignant.profil'
@@ -84,6 +87,11 @@ const AdminEnseignantsRoute = AdminEnseignantsRouteImport.update({
   path: '/enseignants',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMessagerieRoute = AdminMessagerieRouteImport.update({
+  id: '/messagerie',
+  path: '/messagerie',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ConnexionRoleRoute = ConnexionRoleRouteImport.update({
   id: '/connexion/$role',
   path: '/connexion/$role',
@@ -97,6 +105,11 @@ const EleveIndexRoute = EleveIndexRouteImport.update({
 const EleveConsignesRoute = EleveConsignesRouteImport.update({
   id: '/consignes',
   path: '/consignes',
+  getParentRoute: () => EleveRoute,
+} as any)
+const EleveMessagerieRoute = EleveMessagerieRouteImport.update({
+  id: '/messagerie',
+  path: '/messagerie',
   getParentRoute: () => EleveRoute,
 } as any)
 const ElevePdfRoute = ElevePdfRouteImport.update({
@@ -164,6 +177,11 @@ const EnseignantImporterRoute = EnseignantImporterRouteImport.update({
   path: '/importer',
   getParentRoute: () => EnseignantRoute,
 } as any)
+const EnseignantMessagerieRoute = EnseignantMessagerieRouteImport.update({
+  id: '/messagerie',
+  path: '/messagerie',
+  getParentRoute: () => EnseignantRoute,
+} as any)
 const EnseignantNouveauQuizRoute = EnseignantNouveauQuizRouteImport.update({
   id: '/nouveau-quiz',
   path: '/nouveau-quiz',
@@ -226,8 +244,10 @@ export interface FileRoutesByFullPath {
   '/passer-le-quiz': typeof PasserLeQuizRoute
   '/admin/classes': typeof AdminClassesRoute
   '/admin/enseignants': typeof AdminEnseignantsRoute
+  '/admin/messagerie': typeof AdminMessagerieRoute
   '/connexion/$role': typeof ConnexionRoleRoute
   '/eleve/consignes': typeof EleveConsignesRoute
+  '/eleve/messagerie': typeof EleveMessagerieRoute
   '/eleve/pdf': typeof ElevePdfRoute
   '/eleve/performances': typeof ElevePerformancesRoute
   '/eleve/plan': typeof ElevePlanRoute
@@ -240,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/enseignant/export': typeof EnseignantExportRoute
   '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
   '/enseignant/importer': typeof EnseignantImporterRoute
+  '/enseignant/messagerie': typeof EnseignantMessagerieRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
   '/enseignant/profil': typeof EnseignantProfilRoute
@@ -260,8 +281,10 @@ export interface FileRoutesByTo {
   '/passer-le-quiz': typeof PasserLeQuizRoute
   '/admin/classes': typeof AdminClassesRoute
   '/admin/enseignants': typeof AdminEnseignantsRoute
+  '/admin/messagerie': typeof AdminMessagerieRoute
   '/connexion/$role': typeof ConnexionRoleRoute
   '/eleve/consignes': typeof EleveConsignesRoute
+  '/eleve/messagerie': typeof EleveMessagerieRoute
   '/eleve/pdf': typeof ElevePdfRoute
   '/eleve/performances': typeof ElevePerformancesRoute
   '/eleve/plan': typeof ElevePlanRoute
@@ -274,6 +297,7 @@ export interface FileRoutesByTo {
   '/enseignant/export': typeof EnseignantExportRoute
   '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
   '/enseignant/importer': typeof EnseignantImporterRoute
+  '/enseignant/messagerie': typeof EnseignantMessagerieRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
   '/enseignant/profil': typeof EnseignantProfilRoute
@@ -297,8 +321,10 @@ export interface FileRoutesById {
   '/passer-le-quiz': typeof PasserLeQuizRoute
   '/admin/classes': typeof AdminClassesRoute
   '/admin/enseignants': typeof AdminEnseignantsRoute
+  '/admin/messagerie': typeof AdminMessagerieRoute
   '/connexion/$role': typeof ConnexionRoleRoute
   '/eleve/consignes': typeof EleveConsignesRoute
+  '/eleve/messagerie': typeof EleveMessagerieRoute
   '/eleve/pdf': typeof ElevePdfRoute
   '/eleve/performances': typeof ElevePerformancesRoute
   '/eleve/plan': typeof ElevePlanRoute
@@ -311,6 +337,7 @@ export interface FileRoutesById {
   '/enseignant/export': typeof EnseignantExportRoute
   '/enseignant/fiche-eleve': typeof EnseignantFicheEleveRoute
   '/enseignant/importer': typeof EnseignantImporterRoute
+  '/enseignant/messagerie': typeof EnseignantMessagerieRoute
   '/enseignant/nouveau-quiz': typeof EnseignantNouveauQuizRoute
   '/enseignant/pdf': typeof EnseignantPdfRoute
   '/enseignant/profil': typeof EnseignantProfilRoute
@@ -335,8 +362,10 @@ export interface FileRouteTypes {
     | '/passer-le-quiz'
     | '/admin/classes'
     | '/admin/enseignants'
+    | '/admin/messagerie'
     | '/connexion/$role'
     | '/eleve/consignes'
+    | '/eleve/messagerie'
     | '/eleve/pdf'
     | '/eleve/performances'
     | '/eleve/plan'
@@ -349,6 +378,7 @@ export interface FileRouteTypes {
     | '/enseignant/export'
     | '/enseignant/fiche-eleve'
     | '/enseignant/importer'
+    | '/enseignant/messagerie'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
     | '/enseignant/profil'
@@ -369,8 +399,10 @@ export interface FileRouteTypes {
     | '/passer-le-quiz'
     | '/admin/classes'
     | '/admin/enseignants'
+    | '/admin/messagerie'
     | '/connexion/$role'
     | '/eleve/consignes'
+    | '/eleve/messagerie'
     | '/eleve/pdf'
     | '/eleve/performances'
     | '/eleve/plan'
@@ -383,6 +415,7 @@ export interface FileRouteTypes {
     | '/enseignant/export'
     | '/enseignant/fiche-eleve'
     | '/enseignant/importer'
+    | '/enseignant/messagerie'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
     | '/enseignant/profil'
@@ -405,8 +438,10 @@ export interface FileRouteTypes {
     | '/passer-le-quiz'
     | '/admin/classes'
     | '/admin/enseignants'
+    | '/admin/messagerie'
     | '/connexion/$role'
     | '/eleve/consignes'
+    | '/eleve/messagerie'
     | '/eleve/pdf'
     | '/eleve/performances'
     | '/eleve/plan'
@@ -419,6 +454,7 @@ export interface FileRouteTypes {
     | '/enseignant/export'
     | '/enseignant/fiche-eleve'
     | '/enseignant/importer'
+    | '/enseignant/messagerie'
     | '/enseignant/nouveau-quiz'
     | '/enseignant/pdf'
     | '/enseignant/profil'
@@ -502,6 +538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminEnseignantsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/messagerie': {
+      id: '/admin/messagerie'
+      path: '/messagerie'
+      fullPath: '/admin/messagerie'
+      preLoaderRoute: typeof AdminMessagerieRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/connexion/$role': {
       id: '/connexion/$role'
       path: '/connexion/$role'
@@ -521,6 +564,13 @@ declare module '@tanstack/react-router' {
       path: '/consignes'
       fullPath: '/eleve/consignes'
       preLoaderRoute: typeof EleveConsignesRouteImport
+      parentRoute: typeof EleveRoute
+    }
+    '/eleve/messagerie': {
+      id: '/eleve/messagerie'
+      path: '/messagerie'
+      fullPath: '/eleve/messagerie'
+      preLoaderRoute: typeof EleveMessagerieRouteImport
       parentRoute: typeof EleveRoute
     }
     '/eleve/pdf': {
@@ -614,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnseignantImporterRouteImport
       parentRoute: typeof EnseignantRoute
     }
+    '/enseignant/messagerie': {
+      id: '/enseignant/messagerie'
+      path: '/messagerie'
+      fullPath: '/enseignant/messagerie'
+      preLoaderRoute: typeof EnseignantMessagerieRouteImport
+      parentRoute: typeof EnseignantRoute
+    }
     '/enseignant/nouveau-quiz': {
       id: '/enseignant/nouveau-quiz'
       path: '/nouveau-quiz'
@@ -690,17 +747,20 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminClassesRoute: typeof AdminClassesRoute
   AdminEnseignantsRoute: typeof AdminEnseignantsRoute
+  AdminMessagerieRoute: typeof AdminMessagerieRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminClassesRoute: AdminClassesRoute,
   AdminEnseignantsRoute: AdminEnseignantsRoute,
+  AdminMessagerieRoute: AdminMessagerieRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface EleveRouteChildren {
   EleveConsignesRoute: typeof EleveConsignesRoute
+  EleveMessagerieRoute: typeof EleveMessagerieRoute
   ElevePdfRoute: typeof ElevePdfRoute
   ElevePerformancesRoute: typeof ElevePerformancesRoute
   ElevePlanRoute: typeof ElevePlanRoute
@@ -710,6 +770,7 @@ interface EleveRouteChildren {
 
 const EleveRouteChildren: EleveRouteChildren = {
   EleveConsignesRoute: EleveConsignesRoute,
+  EleveMessagerieRoute: EleveMessagerieRoute,
   ElevePdfRoute: ElevePdfRoute,
   ElevePerformancesRoute: ElevePerformancesRoute,
   ElevePlanRoute: ElevePlanRoute,
@@ -728,6 +789,7 @@ interface EnseignantRouteChildren {
   EnseignantExportRoute: typeof EnseignantExportRoute
   EnseignantFicheEleveRoute: typeof EnseignantFicheEleveRoute
   EnseignantImporterRoute: typeof EnseignantImporterRoute
+  EnseignantMessagerieRoute: typeof EnseignantMessagerieRoute
   EnseignantNouveauQuizRoute: typeof EnseignantNouveauQuizRoute
   EnseignantPdfRoute: typeof EnseignantPdfRoute
   EnseignantProfilRoute: typeof EnseignantProfilRoute
@@ -749,6 +811,7 @@ const EnseignantRouteChildren: EnseignantRouteChildren = {
   EnseignantExportRoute: EnseignantExportRoute,
   EnseignantFicheEleveRoute: EnseignantFicheEleveRoute,
   EnseignantImporterRoute: EnseignantImporterRoute,
+  EnseignantMessagerieRoute: EnseignantMessagerieRoute,
   EnseignantNouveauQuizRoute: EnseignantNouveauQuizRoute,
   EnseignantPdfRoute: EnseignantPdfRoute,
   EnseignantProfilRoute: EnseignantProfilRoute,
