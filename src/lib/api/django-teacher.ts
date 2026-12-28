@@ -128,6 +128,14 @@ export class DjangoApiError extends Error {
   }
 }
 
+const DJANGO_API_URL = (
+  import.meta.env["VITE_DJANGO_API_URL"] || ""
+).replace(/\/$/, "");
+
+function apiUrl(path: string) {
+  return `${DJANGO_API_URL}${path}`;
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -136,7 +144,7 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(path, { ...init, headers });
+   res = await fetch(apiUrl(path), { ...init, headers });
   } catch {
     throw new DjangoApiError(
       "API Django inaccessible. Démarrez le backend (backend\\.venv\\Scripts\\python.exe backend\\manage.py runserver 8000).",
@@ -258,7 +266,7 @@ export const djangoTeacherApi = {
 
   // CSV / JSON Question Bank Export (from Django DB)
   exportQuestionsBlob: async (format: "csv" | "json") => {
-    const res = await fetch(`/api/questions/export/?format=${format}`);
+   const res = await fetch(apiUrl(`/api/questions/export/?format=${format}`));
     if (!res.ok) throw new DjangoApiError(`Export impossible (HTTP ${res.status})`, res.status);
     return res.blob();
   },
