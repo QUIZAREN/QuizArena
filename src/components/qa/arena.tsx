@@ -85,7 +85,10 @@ export function ArenaAuthLayout({ label, children }: { label: ReactNode; childre
         <div className="mx-auto flex h-16 max-w-[1024px] items-center justify-between gap-3 px-4">
           <ArenaLogo />
           <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2 text-sm text-[#5d667d] dark:text-[#9aa3b8]">
+            <Link
+              to="/"
+              className="flex items-center gap-2 text-sm text-[#5d667d] dark:text-[#9aa3b8]"
+            >
               <ArrowLeft className="size-4" />
               <span className="hidden sm:inline">{dict.common.backHome}</span>
             </Link>
@@ -111,7 +114,9 @@ export function ArenaAuthLayout({ label, children }: { label: ReactNode; childre
                     params={{ role: item.value }}
                     replace
                     className={`flex items-center justify-center gap-2 rounded-full py-2 text-sm font-semibold ${
-                      role === item.value ? "bg-[#8b2cff] text-white" : "text-[#5d667d] dark:text-[#9aa3b8]"
+                      role === item.value
+                        ? "bg-[#8b2cff] text-white"
+                        : "text-[#5d667d] dark:text-[#9aa3b8]"
                     }`}
                   >
                     <item.icon className="size-4" />
@@ -120,10 +125,18 @@ export function ArenaAuthLayout({ label, children }: { label: ReactNode; childre
                 ))}
               </div>
               <div className="mt-3 grid grid-cols-2 text-center text-sm font-semibold">
-                <Link to="/connexion/$role" params={{ role }} className={`${tab} ${signingUp ? off : on}`}>
+                <Link
+                  to="/connexion/$role"
+                  params={{ role }}
+                  className={`${tab} ${signingUp ? off : on}`}
+                >
                   {dict.landing.signIn}
                 </Link>
-                <Link to="/inscription/$role" params={{ role }} className={`${tab} ${signingUp ? on : off}`}>
+                <Link
+                  to="/inscription/$role"
+                  params={{ role }}
+                  className={`${tab} ${signingUp ? on : off}`}
+                >
                   {dict.landing.signUp}
                 </Link>
               </div>

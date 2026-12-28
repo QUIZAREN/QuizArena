@@ -58,7 +58,8 @@ function Index() {
     },
   ];
 
-  const card = "rounded-[16px] border border-[#e3e6f0] dark:border-[#273049] bg-white dark:bg-[#141a2b] p-6";
+  const card =
+    "rounded-[16px] border border-[#e3e6f0] dark:border-[#273049] bg-white dark:bg-[#141a2b] p-6";
 
   return (
     <ArenaPage>
@@ -69,10 +70,18 @@ function Index() {
             <Link to="/" hash="features" className="hover:text-[#141a2b] dark:hover:text-white">
               {t.nav[0]}
             </Link>
-            <Link to="/inscription/$role" params={{ role: "enseignant" }} className="hover:text-[#141a2b] dark:hover:text-white">
+            <Link
+              to="/inscription/$role"
+              params={{ role: "enseignant" }}
+              className="hover:text-[#141a2b] dark:hover:text-white"
+            >
               {t.nav[1]}
             </Link>
-            <Link to="/inscription/$role" params={{ role: "eleve" }} className="hover:text-[#141a2b] dark:hover:text-white">
+            <Link
+              to="/inscription/$role"
+              params={{ role: "eleve" }}
+              className="hover:text-[#141a2b] dark:hover:text-white"
+            >
               {t.nav[2]}
             </Link>
           </nav>
