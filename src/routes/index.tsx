@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BarChart3, BookOpen, Clock, FilePenLine, GraduationCap } from "lucide-react";
+import { ArrowRight, BarChart3, Clock, FilePenLine, Sparkles } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/qa/kit";
-import { LanguageToggle } from "@/components/qa/language-toggle";
+import { ArenaLogo, ArenaPage, ghostBtn, primaryBtn } from "@/components/qa/arena";
 import { ThemeToggle } from "@/components/qa/theme-toggle";
+import { LanguageToggle } from "@/components/qa/language-toggle";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { seo } from "@/lib/seo";
 
@@ -19,21 +18,27 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { dict } = useI18n();
-
-  const roles = [
-    {
-      role: "enseignant",
-      icon: GraduationCap,
-      title: dict.landing.teacherCardTitle,
-      text: dict.landing.teacherCardText,
-    },
-    {
-      role: "eleve",
-      icon: BookOpen,
-      title: dict.landing.studentCardTitle,
-      text: dict.landing.studentCardText,
-    },
-  ] as const;
+  // New texts for this design: move them into your i18n dictionaries when you can.
+  const fr = /connect/i.test(dict.landing.signIn);
+  const t = fr
+    ? {
+        nav: ["Fonctionnalités", "Enseignants", "Élèves"],
+        badge: "La plateforme de quiz en ligne",
+        title: ["Des quiz clairs,", "pour toute la classe."],
+        subtitle:
+          "Créez, configurez et analysez vos quiz en quelques clics depuis un espace coloré et dynamique.",
+        discover: "Découvrir la plateforme",
+        points: ["Évaluations instantanées", "Utilisation simple", "100% en ligne"],
+      }
+    : {
+        nav: ["Features", "Teachers", "Students"],
+        badge: "The online quiz platform",
+        title: ["Clear quizzes,", "for the whole class."],
+        subtitle:
+          "Create, set up and analyze your quizzes in a few clicks from a colorful, lively space.",
+        discover: "Discover the platform",
+        points: ["Instant assessments", "Easy to use", "100% online"],
+      };
 
   const features = [
     {
@@ -53,102 +58,110 @@ function Index() {
     },
   ];
 
+  const card = "rounded-[16px] border border-[#e3e6f0] dark:border-[#273049] bg-white dark:bg-[#141a2b] p-6";
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b bg-sidebar">
-        <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-3 px-4 md:px-10">
-          <Logo />
-          <div className="flex items-center gap-2">
+    <ArenaPage>
+      <header className="border-b border-[#e3e6f0] dark:border-[#232b40] bg-white dark:bg-[#101627]">
+        <div className="mx-auto flex h-[70px] max-w-[1120px] items-center justify-between gap-3 px-4 md:px-6">
+          <ArenaLogo />
+          <nav className="hidden gap-8 text-sm text-[#5d667d] dark:text-[#9aa3b8] lg:flex">
+            <Link to="/" hash="features" className="hover:text-[#141a2b] dark:hover:text-white">
+              {t.nav[0]}
+            </Link>
+            <Link to="/inscription/$role" params={{ role: "enseignant" }} className="hover:text-[#141a2b] dark:hover:text-white">
+              {t.nav[1]}
+            </Link>
+            <Link to="/inscription/$role" params={{ role: "eleve" }} className="hover:text-[#141a2b] dark:hover:text-white">
+              {t.nav[2]}
+            </Link>
+          </nav>
+          <div className="flex items-center gap-3">
             <LanguageToggle variant="compact" />
             <ThemeToggle variant="icon" />
-            <Button asChild variant="outline" className="hidden sm:inline-flex">
-              <Link to="/" hash="roles">
-                {dict.landing.signIn}
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to="/" hash="roles">
-                {dict.landing.createAccount}
-              </Link>
-            </Button>
+            <Link
+              to="/connexion/$role"
+              params={{ role: "enseignant" }}
+              className="hidden text-sm sm:block text-[#5d667d] dark:text-[#9aa3b8] hover:text-[#141a2b] dark:hover:text-white"
+            >
+              {dict.landing.signIn}
+            </Link>
+            <Link
+              to="/inscription/$role"
+              params={{ role: "enseignant" }}
+              className={`${primaryBtn} !px-4 !py-2.5`}
+            >
+              {dict.landing.createAccount}
+            </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 md:px-10">
-        <section className="py-12 text-center md:py-20">
-          <h1 className="mx-auto max-w-3xl text-[34px] leading-[1.1] font-bold tracking-tight text-balance md:text-[52px]">
-            {dict.landing.heroTitle}
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-[17px] text-muted-foreground">
-            {dict.landing.heroSubtitle}
-          </p>
-
-          <div id="roles" className="mt-10 grid scroll-mt-6 gap-5 text-left md:grid-cols-2">
-            {roles.map((r, i) => (
-              <div
-                key={r.role}
-                className="rounded-[18px] border bg-card p-6 shadow-[0_6px_24px_-14px_rgba(32,51,84,0.14)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 md:p-8"
-              >
-                <span
-                  className={
-                    i === 0
-                      ? "flex size-12 items-center justify-center rounded-[12px] bg-surface-tint-1 text-primary-text"
-                      : "flex size-12 items-center justify-center rounded-[12px] bg-surface-tint-3 text-primary-text"
-                  }
-                >
-                  <r.icon className="size-6" strokeWidth={1.75} />
-                </span>
-                <h2 className="mt-5 text-xl font-bold tracking-tight">{r.title}</h2>
-                <p className="mt-2 text-muted-foreground">{r.text}</p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  <Button asChild>
-                    <Link to="/connexion/$role" params={{ role: r.role }}>
-                      {dict.landing.signIn}
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link to="/inscription/$role" params={{ role: r.role }}>
-                      {dict.landing.signUp}
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            ))}
+      <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 md:px-6">
+        <section className="grid items-center gap-8 py-14 lg:grid-cols-2 lg:py-24">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#b56bff] bg-gradient-to-r from-[#6b3df5] to-[#a63cf5] px-4 py-1.5 text-[13px] font-semibold text-white uppercase">
+              <Sparkles className="size-3.5" />
+              {t.badge}
+            </span>
+            <h1 className="mt-6 text-[36px] leading-[1.08] font-bold tracking-tight md:text-[52px]">
+              <span className="block bg-gradient-to-r from-[#9b2cff] to-[#3b8cff] bg-clip-text text-transparent">
+                QuizArena
+              </span>
+              {t.title[0]}
+              <br />
+              {t.title[1]}
+            </h1>
+            <p className="mt-5 max-w-[520px] text-[17px] leading-relaxed text-[#5d667d] dark:text-[#9aa3b8]">
+              {t.subtitle}
+            </p>
+            <Link to="/" hash="features" className={`${ghostBtn} mt-8`}>
+              {t.discover}
+              <ArrowRight className="ml-2 size-4" />
+            </Link>
+            <ul className="mt-8 flex flex-wrap gap-x-7 gap-y-2 text-sm text-[#5d667d] dark:text-[#9aa3b8]">
+              {t.points.map((p) => (
+                <li key={p} className="flex items-center gap-2">
+                  <span className="size-2 rounded-full bg-[#9b5cff]" />
+                  {p}
+                </li>
+              ))}
+            </ul>
           </div>
+          <img
+            src="/quizarena-hero.webp"
+            alt=""
+            width={500}
+            height={450}
+            className="mx-auto w-full max-w-[520px] [mask-image:radial-gradient(closest-side,black_75%,transparent)]"
+          />
         </section>
 
-        <section className="grid gap-5 pb-16 md:grid-cols-3" aria-label="Features">
+        <section id="features" className="grid scroll-mt-6 gap-5 pb-16 md:grid-cols-3">
           {features.map((f) => (
-            <div
-              key={f.title}
-              className="rounded-[16px] border bg-card p-6 shadow-[0_4px_16px_-10px_rgba(32,51,84,0.1)]"
-            >
-              <span className="flex size-10 items-center justify-center rounded-[10px] bg-surface-tint-2 text-primary-text">
-                <f.icon className="size-5" strokeWidth={1.75} />
-              </span>
+            <div key={f.title} className={card}>
+              <f.icon className="size-6 text-[#4f9cff]" strokeWidth={1.75} />
               <h3 className="mt-4 font-semibold">{f.title}</h3>
-              <p className="mt-1.5 text-muted-foreground">{f.text}</p>
+              <p className="mt-1.5 text-[#5d667d] dark:text-[#9aa3b8]">{f.text}</p>
             </div>
           ))}
         </section>
       </main>
-
-      <footer className="border-t bg-sidebar">
-        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-muted-foreground md:px-10">
+      <footer className="border-t border-[#e3e6f0] dark:border-[#232b40] bg-white dark:bg-[#101627]">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-sm text-[#5d667d] dark:text-[#9aa3b8] md:px-10">
           <span>{dict.landing.footerRights}</span>
           <div className="flex items-center gap-4">
             <span>{dict.landing.tagline}</span>
             <Link
               to="/connexion/$role"
               params={{ role: "admin" }}
-              className="hover:text-foreground hover:underline"
+              className="hover:text-[#141a2b] dark:hover:text-white hover:underline"
             >
               {dict.landing.adminLink}
             </Link>
           </div>
         </div>
       </footer>
-    </div>
+    </ArenaPage>
   );
 }

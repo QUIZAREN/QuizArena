@@ -21,27 +21,16 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 text-[17px] font-bold tracking-tight text-foreground",
+        "inline-flex items-center gap-3 text-lg font-bold tracking-tight text-foreground",
         className,
       )}
     >
-      <svg viewBox="0 0 32 32" className="size-7 shrink-0" aria-hidden="true">
-        <rect width="32" height="32" rx="9" className="fill-primary" />
-        <circle
-          cx="15"
-          cy="15"
-          r="7"
-          fill="none"
-          strokeWidth="3"
-          className="stroke-primary-foreground"
-        />
-        <path
-          d="M19.5 19.5 25 25"
-          strokeWidth="3"
-          strokeLinecap="round"
-          className="stroke-primary-foreground"
-        />
-      </svg>
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#3b8cff] to-[#9b2cff] text-xl font-bold text-white shadow-[0_0_20px_-4px_rgba(139,44,255,0.8)]"
+      >
+        Q
+      </span>
       QuizArena
     </span>
   );

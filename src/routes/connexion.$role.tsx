@@ -1,12 +1,9 @@
 import { useState } from "react";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { AuthLayout, TextField } from "@/components/qa/kit";
+import { ArenaAuthLayout, ArenaField, primaryBtn } from "@/components/qa/arena";
 import { getCurrentProfile, requestPasswordReset, signInWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { SupabaseConfigNotice } from "@/lib/auth/route-guard";
@@ -101,14 +98,15 @@ function Connexion() {
   };
 
   return (
-    <AuthLayout label={label}>
-      <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">
+    <ArenaAuthLayout label={label}>
+      <h1 className="text-center text-[24px] font-bold tracking-tight">
         {dict.auth.signInTitle}
       </h1>
-      <p className="mt-1 text-muted-foreground">{subtitle}</p>
-      <form className="mt-6 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-        <TextField
+      <p className="mt-1 text-center text-sm text-[#5d667d] dark:text-[#9aa3b8]">{subtitle}</p>
+      <form className="mt-5 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
+        <ArenaField
           id="email"
+          icon={Mail}
           label={dict.auth.emailLabel}
           type="email"
           required
@@ -117,18 +115,16 @@ function Connexion() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <div className="space-y-1.5">
-          <Label htmlFor="password">{dict.auth.passwordLabel}</Label>
-          <div className="relative">
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              required
-              autoComplete="current-password"
-              className="pr-10"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+        <ArenaField
+          id="password"
+          icon={Lock}
+          label={dict.auth.passwordLabel}
+          type={showPassword ? "text" : "password"}
+          required
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          trailing={
             <button
               type="button"
               aria-label={
@@ -142,16 +138,16 @@ function Connexion() {
               }
               aria-pressed={showPassword}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="absolute top-1/2 right-2.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[#7f889e] hover:bg-black/5 hover:text-[#141a2b] dark:hover:bg-white/5 dark:hover:text-white"
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
-          </div>
-        </div>
+          }
+        />
         <div className="text-right">
           <button
             type="button"
-            className="cursor-pointer text-sm font-medium text-primary-text hover:underline"
+            className="cursor-pointer text-xs font-medium text-[#7c1fe8] hover:underline dark:text-[#b277ff]"
             onClick={() => void handleReset()}
           >
             {dict.auth.forgotPassword}
@@ -160,28 +156,28 @@ function Connexion() {
         {error ? (
           <p
             role="alert"
-            className="rounded-[10px] bg-danger-soft px-3 py-2 text-sm text-danger-text"
+            className="rounded-[8px] bg-red-500/15 px-3 py-2 text-sm text-red-700 dark:text-red-300"
           >
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? <Loader2 className="animate-spin" /> : null}
+        <button type="submit" className={`${primaryBtn} w-full`} disabled={submitting}>
+          {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
           {dict.landing.signIn}
-        </Button>
+        </button>
       </form>
       {role !== "admin" ? (
-        <p className="mt-5 text-center text-sm text-muted-foreground">
+        <p className="mt-5 text-center text-xs text-[#5d667d] dark:text-[#9aa3b8]">
           {dict.auth.noAccount}{" "}
           <Link
             to="/inscription/$role"
             params={{ role }}
-            className="font-medium text-primary-text hover:underline"
+            className="font-medium text-[#7c1fe8] hover:underline dark:text-[#b277ff]"
           >
             {dict.landing.createAccount}
           </Link>
         </p>
       ) : null}
-    </AuthLayout>
+    </ArenaAuthLayout>
   );
 }

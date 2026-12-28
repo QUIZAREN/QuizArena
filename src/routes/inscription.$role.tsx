@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock, Mail, User } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
+import { ArenaAuthLayout, ArenaField, primaryBtn } from "@/components/qa/arena";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { AuthLayout, TextField } from "@/components/qa/kit";
 import { signUpWithEmail } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/auth-context";
 import { SupabaseConfigNotice } from "@/lib/auth/route-guard";
@@ -84,34 +83,32 @@ function Inscription() {
 
   if (confirmationSent) {
     return (
-      <AuthLayout label={teacher ? dict.roles.teacherSpace : dict.roles.studentSpace}>
-        <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">
+      <ArenaAuthLayout label={teacher ? dict.roles.teacherSpace : dict.roles.studentSpace}>
+        <h1 className="text-[24px] leading-tight font-bold tracking-tight">
           {dict.auth.checkEmailTitle}
         </h1>
-        <p className="mt-2 text-muted-foreground">
+        <p className="mt-2 text-[#5d667d] dark:text-[#9aa3b8]">
           {format(dict.auth.checkEmailBody, { email })}
           {teacher ? dict.auth.checkEmailTeacherNote : dict.auth.checkEmailStudentNote}
         </p>
-        <Button asChild className="mt-6 w-full">
-          <Link to="/connexion/$role" params={{ role }}>
-            {dict.auth.goToSignIn}
-          </Link>
-        </Button>
-      </AuthLayout>
+        <Link to="/connexion/$role" params={{ role }} className={`${primaryBtn} mt-6 w-full`}>
+          {dict.auth.goToSignIn}
+        </Link>
+      </ArenaAuthLayout>
     );
   }
 
   return (
-    <AuthLayout label={teacher ? dict.roles.teacherSpace : dict.roles.studentSpace}>
-      <h1 className="mt-4 text-[26px] leading-tight font-bold tracking-tight">
-        {dict.auth.signUpTitle}
-      </h1>
-      <p className="mt-1 text-muted-foreground">
+    <ArenaAuthLayout label={teacher ? dict.roles.teacherSpace : dict.roles.studentSpace}>
+      <h1 className="text-center text-[24px] font-bold tracking-tight">{dict.auth.signUpTitle}</h1>
+      <p className="mt-1 text-center text-sm text-[#5d667d] dark:text-[#9aa3b8]">
         {teacher ? dict.auth.signUpTeacherSubtitle : dict.auth.signUpStudentSubtitle}
       </p>
-      <form className="mt-6 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-        <TextField
+
+      <form className="mt-5 space-y-4" onSubmit={(e) => void handleSubmit(e)}>
+        <ArenaField
           id="name"
+          icon={User}
           label={dict.auth.fullNameLabel}
           required
           autoComplete="name"
@@ -119,8 +116,9 @@ function Inscription() {
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
         />
-        <TextField
+        <ArenaField
           id="email"
+          icon={Mail}
           label={dict.auth.emailLabel}
           type="email"
           required
@@ -130,7 +128,7 @@ function Inscription() {
           onChange={(e) => setEmail(e.target.value)}
         />
         {teacher ? (
-          <fieldset className="space-y-2 rounded-[10px] border p-3">
+          <fieldset className="space-y-2 rounded-[10px] border border-[#dfe2ee] dark:border-[#2c354e] p-3">
             <legend className="px-1 text-sm font-medium">{dict.auth.subjectLabel}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {SUBJECTS.map((subj) => {
@@ -138,7 +136,7 @@ function Inscription() {
                 return (
                   <label
                     key={subj}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted/60"
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/5"
                   >
                     <Checkbox
                       checked={checked}
@@ -159,8 +157,9 @@ function Inscription() {
             </div>
           </fieldset>
         ) : null}
-        <TextField
+        <ArenaField
           id="password"
+          icon={Lock}
           label={dict.auth.passwordLabel}
           type="password"
           required
@@ -169,8 +168,9 @@ function Inscription() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <TextField
+        <ArenaField
           id="confirm"
+          icon={Lock}
           label={dict.auth.confirmPasswordLabel}
           type="password"
           required
@@ -179,28 +179,26 @@ function Inscription() {
           onChange={(e) => setConfirm(e.target.value)}
         />
         {error ? (
-          <p
-            role="alert"
-            className="rounded-[10px] bg-danger-soft px-3 py-2 text-sm text-danger-text"
-          >
+          <p role="alert" className="rounded-[8px] bg-red-500/15 px-3 py-2 text-sm text-red-700 dark:text-red-300">
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? <Loader2 className="animate-spin" /> : null}
+        <button type="submit" className={`${primaryBtn} w-full`} disabled={submitting}>
+          {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
           {dict.auth.createMyAccount}
-        </Button>
+        </button>
       </form>
-      <p className="mt-5 text-center text-sm text-muted-foreground">
+
+      <p className="mt-5 text-center text-xs text-[#5d667d] dark:text-[#9aa3b8]">
         {dict.auth.alreadyRegistered}{" "}
         <Link
           to="/connexion/$role"
           params={{ role }}
-          className="font-medium text-primary-text hover:underline"
+          className="font-medium text-[#7c1fe8] hover:underline dark:text-[#b277ff]"
         >
           {dict.landing.signIn}
         </Link>
       </p>
-    </AuthLayout>
+    </ArenaAuthLayout>
   );
 }

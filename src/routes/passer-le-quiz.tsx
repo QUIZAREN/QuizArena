@@ -132,7 +132,6 @@ function PasserLeQuizRunner() {
     [invalidateStudentProgress],
   );
 
-  // Initial load / resume (refresh never resets timer)
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -160,7 +159,6 @@ function PasserLeQuizRunner() {
 
   const syncedNowMs = nowMs + clockOffsetMs;
 
-  // Determine server-aligned local tick for timers & Test timeline
   const testTimeline =
     state?.quiz.assessment_type === "test" && state.quiz.scheduled_start_at
       ? computeTestTimeline({
