@@ -25,9 +25,11 @@ function StudentLayout() {
 
   return (
     <RequireRole allowedRoles={["student"]} loginRole="eleve">
-      <SpaceShell module={dict.roles.studentSpace} groups={groups}>
-        <Outlet />
-      </SpaceShell>
+      <div className="student-space">
+        <SpaceShell module={dict.roles.studentSpace} groups={groups}>
+          <Outlet />
+        </SpaceShell>
+      </div>
     </RequireRole>
   );
 }

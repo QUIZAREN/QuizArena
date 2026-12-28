@@ -524,3 +524,266 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+ * Student interface (.student-space) — alignment with QuizArena's public
+ * homepage & Teacher Space palette (light + purple/violet in light mode,
+ * deep navy + purple/violet in dark mode) while preserving the existing
+ * student layout, structure, and semantic status colors.
+ * ========================================================================== */
+
+.student-space {
+  --background: #f6f7fc;
+  --foreground: #141a2b;
+  --card: #ffffff;
+  --card-foreground: #141a2b;
+  --popover: #ffffff;
+  --popover-foreground: #141a2b;
+
+  --primary: #7c3aed;
+  --primary-foreground: #ffffff;
+  --primary-hover: #6d28d9;
+  --primary-soft: #efe9ff;
+  --primary-text: #5b21b6;
+
+  --banner: #6b3df5;
+  --banner-foreground: #ffffff;
+  --banner-border: rgba(139, 92, 246, 0.3);
+
+  --secondary: #eef0f9;
+  --secondary-foreground: #1c243b;
+  --muted: #eef0f8;
+  --muted-foreground: #5d667d;
+  --accent: #ede7ff;
+  --accent-foreground: #141a2b;
+
+  --surface-tint-1: #ebe2ff;
+  --surface-tint-2: #eee8ff;
+  --surface-tint-3: #e6dcff;
+  --surface-tint-4: #f3eeff;
+
+  --border: #e0e3f0;
+  --input: #d9deee;
+  --ring: #8b2cff;
+
+  --chart-1: #7c3aed;
+  --chart-2: #3b8cff;
+  --chart-3: #a855f7;
+  --chart-4: #6366f1;
+  --chart-5: #4338ca;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #141a2b;
+  --sidebar-primary: #7c3aed;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #efe9ff;
+  --sidebar-accent-foreground: #5b21b6;
+  --sidebar-border: #e3e6f0;
+  --sidebar-ring: #8b2cff;
+
+  position: relative;
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 440px at 6% -6%, oklch(0.89 0.068 282 / 0.55), transparent 65%),
+    radial-gradient(760px 400px at 96% 8%, oklch(0.91 0.058 302 / 0.42), transparent 62%),
+    var(--background);
+  color: var(--foreground);
+}
+
+.dark .student-space {
+  --background: #0d1220;
+  --foreground: #f4f6fc;
+  --card: #141a2b;
+  --card-foreground: #f4f6fc;
+  --popover: #141a2b;
+  --popover-foreground: #f4f6fc;
+
+  --primary: #8b2cff;
+  --primary-foreground: #ffffff;
+  --primary-hover: #7a1fe8;
+  --primary-soft: rgba(139, 44, 255, 0.2);
+  --primary-text: #d1b3ff;
+
+  --banner: #382874;
+  --banner-foreground: #f8f7ff;
+  --banner-border: rgba(190, 165, 255, 0.42);
+
+  --secondary: #1b2238;
+  --secondary-foreground: #eef1fa;
+  --muted: #1a2136;
+  --muted-foreground: #9aa3b8;
+  --accent: #241c48;
+  --accent-foreground: #f4f6fc;
+
+  --surface-tint-1: #1f1b3d;
+  --surface-tint-2: #172038;
+  --surface-tint-3: #261d4a;
+  --surface-tint-4: #1b1f38;
+
+  --border: #273049;
+  --input: #2c354e;
+  --ring: #9b5cff;
+
+  --chart-1: #9b5cff;
+  --chart-2: #3b8cff;
+  --chart-3: #c084fc;
+  --chart-4: #818cf8;
+  --chart-5: #5b21b6;
+
+  --sidebar: #101627;
+  --sidebar-foreground: #f4f6fc;
+  --sidebar-primary: #8b2cff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(139, 44, 255, 0.2);
+  --sidebar-accent-foreground: #d8c2ff;
+  --sidebar-border: #232b40;
+  --sidebar-ring: #9b5cff;
+
+  background:
+    radial-gradient(920px 440px at 8% -6%, oklch(0.32 0.13 282 / 0.42), transparent 65%),
+    radial-gradient(760px 400px at 96% 8%, oklch(0.28 0.1 268 / 0.32), transparent 62%),
+    var(--background);
+}
+
+.student-space > div > aside {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--sidebar) 92%, #ede7ff),
+    var(--sidebar) 58%,
+    color-mix(in oklch, var(--sidebar) 94%, #e9f0ff)
+  );
+  border-color: var(--sidebar-border);
+  box-shadow: 4px 0 24px -18px oklch(0.35 0.14 277 / 0.22);
+}
+
+.dark .student-space > div > aside {
+  background: linear-gradient(180deg, #121830 0%, #101627 58%, #141932 100%);
+  box-shadow: 4px 0 26px -16px rgba(91, 33, 182, 0.28);
+}
+
+.student-space > div > header {
+  background-color: var(--sidebar);
+  border-color: var(--sidebar-border);
+}
+
+.student-space > div > aside nav a[aria-current="page"],
+.student-space > div > header nav a[aria-current="page"] {
+  background: linear-gradient(120deg, #6b3df5, #a63cf5);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -6px rgba(124, 58, 237, 0.52);
+}
+
+.student-space .bg-banner {
+  background-color: var(--banner);
+  background-image: linear-gradient(122deg, #4f46e5 0%, #6b3df5 55%, #9b2cff 100%);
+  box-shadow: 0 16px 36px -18px rgba(107, 61, 245, 0.48);
+}
+
+.dark .student-space .bg-banner {
+  background-color: var(--banner);
+  background-image: linear-gradient(125deg, #2b2f66 0%, #442f8d 56%, #5f39a8 100%);
+  border-color: rgba(190, 165, 255, 0.42);
+  box-shadow: 0 16px 38px -16px rgba(124, 58, 237, 0.45);
+}
+
+/* Light mode only: visible soft pastel lavender, violet & blue-purple cards */
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] > div.rounded-\[18px\],
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] > div.rounded-\[18px\] {
+  background-color: #e8e0ff;
+  background-image: linear-gradient(145deg, #eee7ff 0%, #e1d7ff 100%);
+  border-color: #c8baf5;
+}
+
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\],
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\] {
+  box-shadow: 0 8px 22px -12px rgba(91, 33, 182, 0.24);
+}
+
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:hover,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:hover {
+  border-color: rgba(124, 58, 237, 0.5);
+  box-shadow: 0 14px 28px -14px rgba(91, 33, 182, 0.32);
+}
+
+/* Pastel palette variety per card (header + main content area) */
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 1),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 1) {
+  background-color: #e9e0ff;
+  background-image: linear-gradient(180deg, #ede5ff 0%, #e4d9ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 1) > div:first-child,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 1) > div:first-child {
+  background-image: linear-gradient(135deg, #dcd0ff 0%, #cfc0ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 1),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 1) {
+  border-color: #cbb9f5;
+}
+
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 2),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 2) {
+  background-color: #e2e8ff;
+  background-image: linear-gradient(180deg, #e7ecff 0%, #dce4ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 2) > div:first-child,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 2) > div:first-child {
+  background-image: linear-gradient(135deg, #d3dcff 0%, #c5d1ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 2),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 2) {
+  border-color: #bac8f5;
+}
+
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 3),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 3) {
+  background-color: #ece0ff;
+  background-image: linear-gradient(180deg, #f1e6ff 0%, #e8d8ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 3) > div:first-child,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 3) > div:first-child {
+  background-image: linear-gradient(135deg, #e5d2ff 0%, #dac2ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 3),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 3) {
+  border-color: #d3b7f7;
+}
+
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 4),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 4) {
+  background-color: #e6e3ff;
+  background-image: linear-gradient(180deg, #ebe9ff 0%, #e0ddff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\]:nth-child(4n + 4) > div:first-child,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\]:nth-child(4n + 4) > div:first-child {
+  background-image: linear-gradient(135deg, #d8d5ff 0%, #cbc7ff 100%);
+}
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 4),
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\].border-border:nth-child(4n + 4) {
+  border-color: #c5c0f3;
+}
+
+/* Keep internal dividers & muted text crisp on pastel card backgrounds */
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\] .border-t,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\] .border-t {
+  border-color: rgba(91, 33, 182, 0.14);
+}
+
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-tests-heading"] button.rounded-\[18px\] .text-muted-foreground,
+:root:not(.dark) .student-space section[aria-labelledby="dashboard-quizzes-heading"] button.rounded-\[18px\] .text-muted-foreground {
+  color: #4a506e;
+}
+
+.student-space button.bg-primary,
+.student-space a.bg-primary {
+  background-image: linear-gradient(120deg, #6b3df5, #8b2cff);
+  box-shadow: 0 8px 22px -10px rgba(139, 44, 255, 0.55);
+}
+
+.student-space button.bg-primary:hover,
+.student-space a.bg-primary:hover {
+  background-image: linear-gradient(120deg, #5e31e3, #7a1fe8);
+}
+
+.dark .student-space .bg-card {
+  box-shadow: 0 8px 24px -16px rgba(5, 8, 20, 0.65);
+}

@@ -67,7 +67,9 @@ const letters = ["A", "B", "C", "D", "E", "F"];
 function PasserLeQuizPage() {
   return (
     <RequireRole allowedRoles={["student"]} loginRole="eleve">
-      <PasserLeQuizRunner />
+      <div className="student-space">
+        <PasserLeQuizRunner />
+      </div>
     </RequireRole>
   );
 }
