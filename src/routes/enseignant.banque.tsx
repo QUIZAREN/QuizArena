@@ -29,7 +29,7 @@ import { deleteQuestion, listTeacherQuestions } from "@/lib/api/questions";
 import { djangoTeacherApi } from "@/lib/api/django-teacher";
 import { useAuth } from "@/lib/auth/auth-context";
 import { deliverFile } from "@/lib/download";
-import { DIFFICULTY_LABELS, SOURCE_LABELS } from "@/lib/domain/assessment";
+import { DIFFICULTY_LABELS, SOURCE_LABELS, SUBJECTS } from "@/lib/domain/assessment";
 import { toFrenchErrorMessage } from "@/lib/domain/errors";
 import { searchText } from "@/lib/search";
 import { seo } from "@/lib/seo";
@@ -87,7 +87,7 @@ function Banque() {
   });
 
   const all = questionsQuery.data ?? [];
-  const subjects = ["Toutes", ...Array.from(new Set(all.map((b) => b.subject)))];
+  const subjects = ["Toutes", ...SUBJECTS];
   const easyCount = all.filter((b) => b.difficulty === "facile").length;
   const mediumCount = all.filter((b) => b.difficulty === "moyen").length;
   const hardCount = all.filter((b) => b.difficulty === "difficile").length;
